@@ -28,6 +28,7 @@ pub fn UserDocs() -> impl IntoView {
                                 <a class="docs-nav-link" href="#chain-topologies">"Chain Topologies"</a>
                                 <a class="docs-nav-link" href="#fleet-coordination">"Fleet Coordination"</a>
                                 <a class="docs-nav-link" href="#skills-registry">"The Skills Registry"</a>
+                                <a class="docs-nav-link" href="#upgrading-0-12-3">"Upgrading to 0.12.3"</a>
                                 <a class="docs-nav-link" href="#upgrading-0-12-2">"Upgrading to 0.12.2"</a>
                                 <a class="docs-nav-link" href="#upgrading-0-12-1">"Upgrading to 0.12.1"</a>
                                 <a class="docs-nav-link" href="#upgrading-0-12">"Upgrading to 0.12"</a>
@@ -2372,8 +2373,9 @@ claude mcp remove mentisdb -s local    # or -s project for a .mcp.json entry"#}<
                                         <code>"<MENTISDB_DIR>/.env"</code>
                                         ", written with mode "
                                         <code>"0600"</code>
-                                        " because it can hold the PIN. The daemon loads it at \
-                                         startup after any "
+                                        " because it can hold the PIN. Since 0.12.3 values are quoted \
+                                         when needed, the file is replaced atomically, and an empty value deletes the \
+                                         line. The daemon loads it at startup after any "
                                         <code>"./.env"</code>
                                         " in its working directory; neither file overrides a \
                                          variable already set in the shell."
@@ -3834,6 +3836,90 @@ mentisdb migrate purge-backups          # delete preserved originals of finished
                                     " and restart the daemon."
                                 </p>
 
+                                <h3 id="upgrading-0-12-3">"Upgrading to 0.12.3"</h3>
+                                <div class="docs-callout docs-callout-warning">
+                                    <strong>"Security notice. "</strong>
+                                    "Before 0.12.3, saving a setting from the dashboard Settings screen could leave a "
+                                    <code>".env"</code>
+                                    " file that the daemon only half-loads. The "<code>".env"</code>" parser stops at \
+                                     the first line it cannot read and drops every line after it, and a value with a \
+                                     space, a quote or a "<code>" #"</code>" was enough. After the next restart the \
+                                     daemon could run "<strong>"without its dashboard PIN or with bearer-token \
+                                     enforcement off"</strong>", and said nothing. A PIN containing "<code>"$"</code>
+                                    " also loaded as a different PIN, and a PIN of only spaces loaded as no PIN."
+                                </div>
+                                <p>
+                                    "If you ever saved settings from the dashboard on 0.12.2 or earlier, open "
+                                    <code>"<MENTISDB_DIR>/.env"</code>
+                                    " (default "<code>"~/.cloudllm/mentisdb/.env"</code>") and confirm that "
+                                    <code>"MENTISDB_DASHBOARD_PIN"</code>" and "<code>"MENTISDB_BEARER_TOKEN_ACCESS"</code>
+                                    " are present and are what you expect, and that no earlier line is malformed. Then \
+                                     upgrade with "<code>"cargo install mentisdb --locked --force"</code>
+                                    " and restart the daemon. No data migration."
+                                </p>
+                                <ul>
+                                    <li>
+                                        <strong>"The daemon refuses to start on a bad "<code>".env"</code>". "</strong>
+                                        "If a "<code>".env"</code>" it loads ("<code>"./.env"</code>" or "
+                                        <code>"<MENTISDB_DIR>/.env"</code>
+                                        ") has a line the parser rejects with a "<code>"MENTISDB_"</code>
+                                        " setting on or after it, the daemon exits with code 2 and prints "
+                                        <code>"refusing to start with settings missing"</code>
+                                        ", naming the file and line number (never the line itself, which may be the \
+                                         PIN). Fix that line by hand, for example by quoting the value with double \
+                                         quotes or removing the stray text, and start again: that file was already \
+                                         dropping your settings. An unreadable "<code>".env"</code>" in the data or \
+                                         working directory is fatal too. A bad line in another tool's "
+                                        <code>".env"</code>" in a parent directory, with nothing of MentisDB's behind \
+                                         it, only warns. CLI subcommands and "<code>"--help"</code>
+                                        " print a warning and continue."
+                                    </li>
+                                    <li>
+                                        <strong>"Saves write values safely. "</strong>
+                                        "The dashboard writes a value as plain text when safe and as an escaped \
+                                         double-quoted string otherwise, parses the result back before it replaces \
+                                         the file, and replaces it atomically (mode "<code>"0600"</code>"). It updates "
+                                        <code>"export NAME="</code>" lines in place, follows a symlinked "
+                                        <code>".env"</code>", and refuses to edit a file that is already broken \
+                                         (422, naming the line) or that it cannot read."
+                                    </li>
+                                    <li>
+                                        <strong>"The Settings screen checks values. "</strong>
+                                        "Numbers must be whole where the daemon reads whole numbers, thresholds \
+                                         ("<code>"MENTISDB_DEDUP_THRESHOLD"</code>", "
+                                        <code>"MENTISDB_AUTO_EDGE_THRESHOLD"</code>") must be between 0 and 1, "
+                                        <code>"MENTISDB_HNSW_THRESHOLD"</code>", "<code>"MENTISDB_HNSW_EF_CONSTRUCTION"</code>
+                                        " and "<code>"MENTISDB_HNSW_EF_SEARCH"</code>" at least 1, ports and body \
+                                         limits must parse, and "<code>"MENTISDB_BIND_HOST"</code>
+                                        " must be an IP address (a DNS name used to fall back to "<code>"127.0.0.1"</code>
+                                        "). A bad save returns 400 with a message per setting and nothing is applied. \
+                                         Clearing a field or pressing Reset unsets the variable and deletes its line \
+                                         instead of writing "<code>"NAME="</code>"."
+                                    </li>
+                                    <li>
+                                        <strong>"PIN rules. "</strong>
+                                        "A PIN that is blank or has leading or trailing whitespace is refused. An \
+                                         empty value still means unchanged. The PIN is no longer printed in the \
+                                         daemon's terminal config pane, at startup or after a save; it shows "
+                                        <code>"<hidden>"</code>"."
+                                    </li>
+                                    <li>
+                                        <strong>"Combined filters work. "</strong>
+                                        <code>"source_episode"</code>" and "<code>"entity_type"</code>" filters were \
+                                         silently ignored when combined with tags, concepts, thought types, roles or \
+                                         agent filters (for example "<code>"--tag foo --source-episode conv-9"</code>
+                                        " returned every "<code>"foo"</code>" thought). Fixed in 0.12.3. The filters \
+                                         also trim whitespace, so "<code>"\"X \""</code>" finds "<code>"\"X\""</code>
+                                        ". Values stored with padding keep it."
+                                    </li>
+                                    <li>
+                                        <strong>"Smaller fixes. "</strong>
+                                        <code>"MENTISDB_HNSW_EF_SEARCH"</code>" is marked "<em>"restart required"</em>
+                                        " (it is read once per process); oversized thoughts are refused before the \
+                                         expensive work; a setting value containing a NUL byte is refused."
+                                    </li>
+                                </ul>
+
                                 <h3 id="upgrading-0-12-2">"Upgrading to 0.12.2"</h3>
                                 <p>
                                     "No data migration. Upgrade with "
@@ -3869,7 +3955,7 @@ mentisdb migrate purge-backups          # delete preserved originals of finished
                                         <strong>"source_episode is stored and filterable. "</strong>
                                         "Appends accepted the field and dropped it; thoughts now keep it. Search, \
                                          ranked search, federated search and context bundles take it as an exact-match \
-                                         filter. See "
+                                         filter (combined with another filter it was ignored until 0.12.3). See "
                                         <a href="#source-episode">"source_episode"</a>
                                         "."
                                     </li>
@@ -5415,7 +5501,9 @@ mentisdb thought standing --chain project"#}</code></pre>
                                     <code>"/v1/search"</code>", "<code>"/v1/ranked-search"</code>", "
                                     <code>"/v1/federated-search"</code>" and "<code>"/v1/context-bundles"</code>
                                     ", and on the matching MCP tools. Lexical search, thought traversal, summary \
-                                     candidates and the MEMORY.md export do not take it yet."
+                                     candidates and the MEMORY.md export do not take it yet. Combined with another \
+                                     filter (tags, concepts, types, roles, agents), it only worked from 0.12.3; 0.12.2 \
+                                     silently ignored it in that case."
                                 </p>
                                 <p>
                                     "On the CLI, pass "<code>"--source-episode ID"</code>" to "<code>"thought append"</code>
