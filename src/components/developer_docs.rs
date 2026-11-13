@@ -44,7 +44,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                               Add it to your project:"
                         </p>
                         <div class="code-block">
-                            <code>r#"mentisdb = "0.12.2""#</code>
+                            <code>r#"mentisdb = "0.12.3""#</code>
                         </div>
                         <p>
                             "The minimum supported Rust version is 1.90 ("
@@ -1217,6 +1217,50 @@ pub fn DeveloperDocs() -> impl IntoView {
 
                         // ── 0.12 Library Changes ────────────────────────────
                         <h2 id="0.12">"0.12 Library Changes"</h2>
+                        <h3 id="0.12.3">"0.12.3: .env safety, combined filters"</h3>
+                        <p>
+                            "0.12.3 is a hotfix with no data migration and no breaking change. What changed in the library:"
+                        </p>
+                        <ul>
+                            <li>
+                                <code>"mentisdb::paths::try_load_dotenv_files() -> Result<Vec<PathBuf>, EnvFileError>"</code>
+                                " returns the error the daemon acts on: a line the "<code>".env"</code>" parser rejects \
+                                 with a "<code>"MENTISDB_"</code>" setting on or after it, or an unreadable file. The \
+                                 parser stops at the bad line, so such a file used to run with later settings (the \
+                                 dashboard PIN, bearer enforcement) silently unset. The daemon exits with code 2, naming \
+                                 the file and line (never the line's text). "<code>"load_dotenv_files() -> Vec<PathBuf>"</code>
+                                " keeps its 0.12.2 signature and now warns on stderr about a bad file."
+                            </li>
+                            <li>
+                                "New public items in "<code>"mentisdb::paths"</code>": "
+                                <code>"dotenv_quote"</code>" (a value as plain text when safe, else an escaped \
+                                 double-quoted string that loads back exactly; NUL, CR and LF are refused with "
+                                <code>"EnvValueError"</code>"), "<code>"edit_env_text"</code>" (edit the text of a "
+                                <code>".env"</code>" in place, including "<code>"export NAME="</code>" and "
+                                <code>"NAME ="</code>" lines, deleting duplicates), "<code>"update_env_file"</code>
+                                " (atomic replace: synced temp file, mode 0600, rename; parses the result back before \
+                                 the rename), "<code>"load_dotenv_file"</code>" (load one file, fail-closed) and "
+                                <code>"EnvFileError"</code>". "
+                                <code>"mentisdb::server::validate_body_limit_value(name, raw)"</code>" checks a body \
+                                 limit setting with the parser the daemon uses at startup."
+                            </li>
+                            <li>
+                                <code>"source_episode"</code>" and "<code>"entity_type"</code>" filters now apply \
+                                 alongside indexed filters ("<code>"tags_any"</code>", "<code>"concepts_any"</code>", "
+                                <code>"thought_types"</code>", "<code>"roles"</code>", agent ids, names and owners). \
+                                 In 0.12.2 they were silently dropped when combined, so the result was every thought \
+                                 matching the indexed filter. Plain, ranked and federated search, context bundles, \
+                                 traversal and the CLI share the fix. Both filters now trim their argument (a blank \
+                                 value still matches nothing), and "<code>"source_episode"</code>" is trimmed at \
+                                 append (blank becomes none). Thoughts already stored with padding keep it."
+                            </li>
+                            <li>
+                                "An append whose content, signature, entity type, source episode, signing key id and \
+                                 references alone exceed the 10 MiB record cap is refused in O(1), before signature \
+                                 verification, dedup and serialization (same "<code>"InvalidInput"</code>" / 400)."
+                            </li>
+                        </ul>
+
                         <h3 id="0.12.2">"0.12.2: source_episode, size cap, MCP keepalive"</h3>
                         <p>
                             "0.12.2 changes no public signature and needs no data migration. What changed:"
