@@ -1948,7 +1948,9 @@ claude mcp list"#}</code></pre>
                             <code>"mentisdb_federated_search"</code>
                             " or "
                             <code>"mentisdb_context_bundles"</code>
-                            ". The match is exact, not a prefix or substring."
+                            ". The match is exact, not a prefix or substring, and it combines with other \
+                             filters such as tags or concepts (before 0.12.3 it was silently ignored when \
+                             combined). Surrounding whitespace in the value is trimmed."
                         </p>
                         <div class="docs-callout">
                             <pre><code>
