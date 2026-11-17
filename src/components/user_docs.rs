@@ -3904,6 +3904,26 @@ mentisdb migrate purge-backups          # delete preserved originals of finished
                                         <code>"<hidden>"</code>"."
                                     </li>
                                     <li>
+                                        <strong>"Security settings need a PIN. "</strong>
+                                        "On a dashboard without "<code>"MENTISDB_DASHBOARD_PIN"</code>", the Settings \
+                                         screen shows these locked and refuses any save that touches them: "
+                                        <code>"MENTISDB_WEBHOOK_ALLOWED_CIDRS"</code>", "
+                                        <code>"MENTISDB_DASHBOARD_ALLOWED_HOSTS"</code>", "
+                                        <code>"MENTISDB_BEARER_TOKEN_ACCESS"</code>", "
+                                        <code>"MENTISDB_BIND_HOST"</code>", "
+                                        <code>"MENTISDB_TLS_CERT"</code>", "<code>"MENTISDB_TLS_KEY"</code>", "
+                                        <code>"MENTISDB_DIR"</code>", "<code>"MENTISDB_LOG_FILE"</code>" and "
+                                        <code>"MENTISDB_UPDATE_REPO"</code>". Set a PIN (that still works without \
+                                         one), restart, sign in, then change them; or edit "
+                                        <code>"<MENTISDB_DIR>/.env"</code>" by hand."
+                                    </li>
+                                    <li>
+                                        <strong>"Revoked tokens lose the event stream. "</strong>
+                                        "An MCP client listening on "<code>"GET /"</code>" with a bearer token that \
+                                         is revoked is disconnected within 15 seconds. Before 0.12.3 the stream \
+                                         stayed open until the client hung up."
+                                    </li>
+                                    <li>
                                         <strong>"Combined filters work. "</strong>
                                         <code>"source_episode"</code>" and "<code>"entity_type"</code>" filters were \
                                          silently ignored when combined with tags, concepts, thought types, roles or \
