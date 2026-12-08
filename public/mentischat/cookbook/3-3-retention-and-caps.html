@@ -41,14 +41,26 @@
       Durations take seconds or a suffix: <code>MENTISCHAT_READ_TTL=2h</code>,
       <code>MENTISCHAT_AGENT_TTL=1d</code>, <code>MENTISCHAT_NAME_HOLD=30m</code>. The expiry sweep runs
       every minute by default, and every quarter of the shortest lifetime (between 1 and 60 seconds) when you
-      shorten them.
+      shorten them. A value the daemon cannot read stops it at startup, so a typo in the env file shows up
+      at once in the journal: <code>mentischat: MENTISCHAT_READ_TTL="abc": unit must be s, m, h or d</code>
+      (also <code>must be greater than zero</code> for 0, and <code>expected a whole number with an optional
+      s/m/h/d suffix</code> for <code>-5</code> or <code>1.5h</code>); the exit status is non-zero. We ran
+      READ_TTL=2s, AGENT_TTL=3s and NAME_HOLD=4s on 0.3.0: two agents that had stopped calling were dropped
+      from the roster 3 seconds later (<code>/health</code> went from <code>"agents":2</code> to
+      <code>"agents":0</code>), registering the dropped name answered
+      <code>{"agent":"Aa","error":"name_taken","heldUntil":"…","reason":"held",…}</code>, and four seconds
+      after that the same call created it.
     </p>
 
     <h3>The caps, and what happens at each</h3>
     <ul>
-      <li><strong>A body is at most 64 KiB</strong> and not blank. Send paths and hashes, not files.</li>
+      <li><strong>A body is at most 64 KiB</strong> and not blank. Send paths and hashes, not files. A body
+        of 65,536 bytes was accepted and one of 65,537, or one of spaces, answered 400
+        <code>{"error":"invalid_body"}</code>.</li>
       <li><strong>1024 unread direct messages per name, 8192 direct messages in total.</strong> Past the
-        total, the oldest read message makes room. Unread mail is never evicted.</li>
+        total, the oldest read message makes room. Unread mail is never evicted. The send that would be the
+        1025th unread answers 409 <code>{"error":"queue_full","pending":1024,"to":"Bb"}</code> (we sent 1101 to one
+        name that never read: 1024 were accepted, 77 refused, and <code>/health</code> said <code>"pending":1024</code>).</li>
       <li><strong>A room keeps its last 1024 messages.</strong> A member that falls further behind loses the
         oldest, and its next <code>check_inbox</code> reports how many as <code>skipped</code> (absent when
         zero). Room mail is lossy by design. A member that joins starts at the head of the log.</li>
@@ -108,8 +120,9 @@ EOF
 sudo systemctl restart mentischat
 journalctl -u mentischat -n 20 --no-pager</code></pre>
     <p>
-      A daemon sends its agents these lifetimes in the MCP <code>initialize</code> instructions, in the
-      units you configured, so agents that connect after the change learn the new values without edits to
+      A daemon sends its agents these lifetimes in the MCP <code>initialize</code> instructions, in
+      words (the defaults read "kept for 1 day after they are read", "for 1 day is dropped", "held for 10
+      minutes"; with 2, 3 and 4 seconds they read "2 seconds", "3 seconds", "4 seconds"), so agents that connect after the change learn the new values without edits to
       their prompts.
     </p>
 

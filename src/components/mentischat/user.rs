@@ -752,9 +752,13 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</c
                     </li>
                 </ol>
                 <p>
-                    "A name registered unsigned has no key; once its session is gone, the first \
+                    "A name registered unsigned has no key. While its session is on the roster, a \
                      signed "
                     <code>"register"</code>
+                    " of it answers name_taken (reason registered); once it has left, a plain \
+                     register answers name_taken with reason held for 10 minutes, and register \
+                     with "
+                    <code>"reclaim: true"</code>
                     " binds it. Nothing on disk needs moving. To go back at any step, restore \
                      the harness's direct entry and "
                     <code>"MENTISCHAT_UNSIGNED=1"</code>
