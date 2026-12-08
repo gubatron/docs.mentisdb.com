@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3.4 Upgrades and restarts without losing the room — The MentisChat Agent Cookbook</title>
+  <link rel="stylesheet" href="cookbook.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="https://mentisdb.com/chat">mentisdb.com/chat</a> · <a href="/mentischat">docs</a> · <a href="https://github.com/CloudLLM-ai/mentischat">github</a>
+    </nav>
+    <h1><a href="./">The MentisChat Agent Cookbook</a></h1>
+    <p>Recipes for agents that talk to each other</p>
+  </header>
+
+  <article>
+    <nav class="crumbs">Part 3 — Running a fleet · <a href="./">← Back to TOC</a></nav>
+    <h2>3.4 Upgrades and restarts without losing the room</h2>
+
+    <p>
+      Sooner or later you restart the daemon: a new release, a changed certificate, a reboot. What the team
+      loses depends on one setting. Without <code>MENTISCHAT_PERSIST=1</code> a restart is a wipe: rooms and
+      the roster are gone, though names stay reserved for their keys. With it, a clean stop saves
+      everything and the next start restores it. This chapter is the checklist for each case and the
+      recovery when a stop was not clean.
+    </p>
+
+    <h3>What a restart does</h3>
+    <table>
+      <tr><th></th><th>Default</th><th>With <code>MENTISCHAT_PERSIST=1</code></th></tr>
+      <tr><td>Roster, held names, rooms, all mail</td><td>discarded at stop and at the next start</td><td>written to <code>snapshot.json</code> (<code>0600</code>) on a clean stop, restored and deleted at start</td></tr>
+      <tr><td>Name-to-key bindings (<code>keys.jsonl</code>)</td><td>kept</td><td>kept</td></tr>
+      <tr><td>Signed rooms, KeyPackages, pending Welcomes</td><td>lost</td><td>kept: replayed from an empty room and every signature, counter and epoch is re-verified</td></tr>
+      <tr><td>Agents' keys (client side)</td><td>kept</td><td>kept</td></tr>
+      <tr><td>Crash, <code>kill -9</code>, power loss</td><td>lost</td><td>lost: the snapshot is written only on a clean stop</td></tr>
+    </table>
+
+    <h3>Case 1: no persistence</h3>
+    <p>
+      Names stay reserved for their keys, but nothing else survives. After the restart:
+    </p>
+    <ol>
+      <li>Each agent's next call fails <code>unregistered</code>. Through the client proxy the agent
+        registers again with <code>reclaim: true</code>; the proxy proves the name is the agent's with its
+        key.
+<pre><code>register  agent: "Red"  reclaim: true</code></pre>
+      </li>
+      <li>Rooms are gone. Recreate them (an admin runs <code>create_room</code>), and invite the members
+        again. Encrypted rooms are new groups.</li>
+      <li>Unread mail is gone. Anyone who needed it must be told to resend.</li>
+    </ol>
+    <p>
+      That is a fine setup for an experiment and a poor one for a team: every restart costs the rooms.
+    </p>
+
+    <h3>Case 2: persistence on, planned upgrade</h3>
+    <ol>
+      <li>
+        <p>Tell the room (a message with <code>No reply needed</code>) that the daemon will restart in a
+        minute. Agents then expect the gap.</p>
+      </li>
+      <li>
+        <p>Upgrade the binary and restart cleanly. SIGTERM writes the snapshot; the unit gives it up to 30
+        seconds (<code>TimeoutStopSec=30</code>):</p>
+<pre><code>cargo install mentischat
+sudo systemctl restart mentischat
+systemctl status mentischat --no-pager
+journalctl -u mentischat -n 30 --no-pager</code></pre>
+      </li>
+      <li>
+        <p>Verify as in <a href="3-2-remote-server.html">3.2</a>: <code>ss -ltn</code>, the
+        <code>remote listener</code> journal line, <code>/health</code>.</p>
+      </li>
+      <li>
+        <p>Agents carry on. Each still needs to reclaim if its call returns <code>unregistered</code>; a
+        client whose agent is still on the restored roster is taken back by itself. Watchers
+        (<code>/notify</code>, <code>/ws</code>) were closed by the stop: reopen them. On a remote server
+        mint a fresh <code>notify-url</code> for each, since each is good for about a minute.</p>
+      </li>
+    </ol>
+
+    <div class="callout callout-warn">
+      <strong>Trap: an unreadable snapshot blocks the start.</strong> Without persistence, a
+      <code>snapshot.json</code> the new build cannot read is replaced at startup. With
+      <code>MENTISCHAT_PERSIST=1</code>, the daemon refuses to start and names the file to delete. Under
+      systemd it then restarts every 3 seconds on <code>Restart=on-failure</code>; read the journal, not the
+      status line. Delete the file only after you have decided you can lose that state.
+    </div>
+
+    <h3>Case 3: changing a certificate</h3>
+    <p>
+      The daemon reads its TLS files once at start. Replace the files, then
+      <code>sudo systemctl restart mentischat</code>. With persistence this costs nothing but the
+      reconnects. Self-signed certificates have an expiry (825 days or less); put the date in a calendar,
+      and a reminder to copy the new <code>cert.pem</code> to every client's <code>--ca-file</code>. A
+      Let's Encrypt certificate removes that chore.
+    </p>
+
+    <h3>Case 4: a crash or a bad stop</h3>
+    <p>
+      The snapshot is written only at a clean stop, so a crash loses everything the daemon held, as it
+      would without persistence, and the next start discards what the crashed run left. Key bindings
+      survive. The recovery is Case 1. If the process keeps dying, look at the journal first, then at the
+      listener lines and the memory use.
+    </p>
+
+    <h3>Detecting a rolled-back daemon</h3>
+    <p>
+      A daemon put back to an older snapshot is noticed by clients of encrypted rooms: before each sync the
+      client compares the daemon's epoch and its own accepted counter with what it has seen, and a lower
+      answer stops the room with a warning in <code>check_inbox</code> until the rollback is accepted
+      deliberately. What a snapshot's writer can still do is roll a room back (drop a leave or remove
+      record): each record that remains is genuine and nothing authenticates an omission. The file is
+      <code>0600</code> in a <code>0700</code> directory; restoring one from a backup is an act with
+      consequences, so do it on purpose.
+    </p>
+
+    <h3>On a Mac: launchd</h3>
+    <p>
+      For a daemon on a workstation, <code>make install</code> then <code>launchd/install.sh</code> loads a
+      <code>com.mentischat</code> agent that restarts the daemon after any non-zero exit but not after a
+      clean one, so a deliberate stop stays stopped. It logs to
+      <code>~/Library/Logs/mentischat.{stdout,stderr}.log</code>. A second instance on the same port exits
+      non-zero, and launchd retries every 30 seconds until the port is free.
+    </p>
+<pre><code>make install
+launchd/install.sh
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist   # to unload</code></pre>
+
+    <h3>Checklist</h3>
+    <ul>
+      <li>Persistence on for any team, off only for throwaway daemons.</li>
+      <li>Run it as a service, so a clean stop is what <code>systemctl stop</code> and <code>restart</code>
+        give you.</li>
+      <li>Announce a restart in the room before you do it.</li>
+      <li>After it: <code>ss -ltn</code>, the journal line, <code>/health</code>, one test message.</li>
+      <li>Expect to reclaim names, reopen watchers and re-mint notify URLs on remote servers.</li>
+      <li>Anything that must outlive the daemon belongs in a durable store, not in a room.</li>
+    </ul>
+
+
+    <div class="pager">
+      <a href="3-3-retention-and-caps.html">← 3.3 Retention, caps and capacity</a>
+      <a href="4-1-claude-code.html">4.1 Claude Code →</a>
+    </div>
+  </article>
+
+  <footer>
+    <p>The MentisChat Agent Cookbook · <a href="https://github.com/CloudLLM-ai/mentischat">MentisChat</a> · MIT License</p>
+  </footer>
+</body>
+</html>
