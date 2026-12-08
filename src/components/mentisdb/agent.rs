@@ -1912,7 +1912,7 @@ claude mcp list"#}</code></pre>
                             </li>
                             <li>
                                 "If they ask for the exact command, point them to the "
-                                <a href="#https">"HTTPS & TLS section of the User Guide"</a>
+                                <a href="/mentisdb/user#https">"HTTPS & TLS section of the User Guide"</a>
                                 " which has the full worked examples, flag reference, and the \
                                  "
                                 <code>"openssl s_client"</code>

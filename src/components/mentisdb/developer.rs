@@ -16,16 +16,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                             <a href="#crate-docs"        class="docs-nav-link">"Crate Docs"</a>
                             <a href="#rest-api"          class="docs-nav-link">"REST API"</a>
                             <a href="#mcp-server"        class="docs-nav-link">"MCP Server"</a>
-                            <a href="#schema"            class="docs-nav-link">"Schema Version"</a>
-                            <a href="#import-api"        class="docs-nav-link">"Bulk Import API"</a>
-                            <a href="#taxonomy"          class="docs-nav-link">"Thought Taxonomy"</a>
-                            <a href="#thought-relations" class="docs-nav-link">"Thought Relations"</a>
-                            <a href="#storage"           class="docs-nav-link">"Storage Adapters"</a>
                             <a href="#0.8.0"             class="docs-nav-link">"0.8.0 Improvements"</a>
-                            <a href="#0.8.1"             class="docs-nav-link">"0.8.1 Improvements"</a>
-                            <a href="#0.8.2"             class="docs-nav-link">"0.8.2 Features"</a>
-                            <a href="#0.8.6"             class="docs-nav-link">"0.8.6 Features"</a>
-                            <a href="#0.9.x"             class="docs-nav-link">"0.9.x Features"</a>
                             <a href="#0.12"              class="docs-nav-link">"0.12 Library Changes"</a>
                             <a href="#mentischat"        class="docs-nav-link">"With MentisChat"</a>
                             <a href="#0.11"              class="docs-nav-link">"0.11 Library Changes"</a>
