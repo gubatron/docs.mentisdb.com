@@ -1124,18 +1124,23 @@ mentisdb agents"#}</code></pre>
                                     <tbody>
                                         <tr>
                                             <td><code>"MENTISDB_STARTUP_SOUND"</code></td>
-                                            <td><em>"unset (off)"</em></td>
+                                            <td><code>"true"</code></td>
                                             <td>
-                                                "Set to "
-                                                <code>"1"</code>
-                                                "/"
-                                                <code>"true"</code>
-                                                " to play the startup chime."
+                                                "On by default in builds with the "
+                                                <code>"startup-sound"</code>
+                                                " feature: the daemon plays a short chime at startup. Set to "
+                                                <code>"0"</code>
+                                                ", "
+                                                <code>"false"</code>
+                                                ", "
+                                                <code>"no"</code>
+                                                " or "
+                                                <code>"off"</code>
+                                                " to silence it."
                                             </td>
                                             <td>
-                                                <code>"MENTISDB_STARTUP_SOUND=true"</code>
-                                                " on a dev workstation — audible cue that the daemon \
-                                                 is up after a restart."
+                                                <code>"MENTISDB_STARTUP_SOUND=false"</code>
+                                                " on a shared machine or a headless server."
                                             </td>
                                         </tr>
                                         <tr>
@@ -5947,7 +5952,7 @@ mentisdb chain delete scratch --yes --pin 123456"#}</code></pre>
                                 <h3>"search — Search memories"</h3>
                                 <p>
                                     "Searches thoughts using the same ranked retrieval engine as the REST API
-                                     and MCP tools. Returns JSON with score breakdowns."
+                                     and MCP tools. Prints a readable list by default; "<code>"--json"</code>" prints the response with score breakdowns. Every filter of ranked search has a flag (see "<code>"mentisdb search --help"</code>")."
                                 </p>
                                 <div class="code-block">
                                     <code>"mentisdb search \"cache invalidation\""</code>
@@ -5961,12 +5966,12 @@ mentisdb chain delete scratch --yes --pin 123456"#}</code></pre>
                                     " for scripting:"
                                 </p>
                                 <div class="code-block">
-                                    <code>"mentisdb search \"deploy\" --limit 20 | jq '.hits[].thought.content'"</code>
+                                    <code>"mentisdb search \"deploy\" --limit 20 --json | jq '.results[].thought.content'"</code>
                                 </div>
                                 <table>
                                     <thead><tr><th>"Option"</th><th>"Description"</th></tr></thead>
                                     <tbody>
-                                        <tr><td><code>"--limit"</code></td><td>"Maximum results (default: 10)"</td></tr>
+                                        <tr><td><code>"--limit"</code></td><td>"Maximum results (the server default is 50; offset + limit may not exceed 10000)"</td></tr>
                                         <tr><td><code>"--scope"</code></td><td>"Filter by memory scope: user, session, or agent"</td></tr>
                                         <tr><td><code>"--chain"</code></td><td>"Chain key (uses daemon default if omitted)"</td></tr>
                                         <tr><td><code>"--url"</code></td><td>"Daemon REST URL (default: http://127.0.0.1:9472)"</td></tr>
