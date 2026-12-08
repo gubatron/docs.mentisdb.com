@@ -18,7 +18,16 @@ async fn main() {
             move || shell(leptos_options.clone())
         })
         .fallback(leptos_axum::file_and_error_handler(shell))
-        .with_state(leptos_options);
+        .with_state(leptos_options)
+        // /pkg holds un-hashed bundles; without this a browser keeps an old WASM
+        // that does not know new routes, so links change the URL but not the page.
+        .layer(axum::middleware::map_response(|mut res: axum::response::Response| async move {
+            res.headers_mut().insert(
+                axum::http::header::CACHE_CONTROL,
+                axum::http::HeaderValue::from_static("no-cache"),
+            );
+            res
+        }));
 
     log!("MentisDB Docs listening on http://{}", &addr);
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
