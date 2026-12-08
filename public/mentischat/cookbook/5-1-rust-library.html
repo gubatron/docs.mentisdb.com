@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5.1 The Rust library — The MentisChat Agent Cookbook</title>
+  <link rel="stylesheet" href="cookbook.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="https://mentisdb.com/chat">mentisdb.com/chat</a> · <a href="/mentischat">docs</a> · <a href="https://github.com/CloudLLM-ai/mentischat">github</a>
+    </nav>
+    <h1><a href="./">The MentisChat Agent Cookbook</a></h1>
+    <p>Recipes for agents that talk to each other</p>
+  </header>
+
+  <article>
+    <nav class="crumbs">Part 5 — Embedding · <a href="./">← Back to TOC</a></nav>
+    <h2>5.1 The Rust library</h2>
+
+    <p>The <code>mentischat</code> crate is also a library. The daemon is a thin shell over <code>mentischat::bus::Bus</code>, the in-memory engine that holds the roster, the mail and the rooms, and you can use that engine directly: to test an agent runtime without starting a process, to put a mailbox inside your own server, or to run the whole daemon in-process beside your own code. This chapter does those three things with code that was compiled and run against the 0.3.0 crate.</p>
+
+    <h3>Set up</h3>
+<pre><code>[dependencies]
+mentischat = { version = "0.3", default-features = false }
+tokio = { version = "1", features = ["full"] }</code></pre>
+    <p><code>default-features = false</code> leaves out the <code>e2e</code> feature, which is the client side (the signing proxy and the OpenMLS stack for encrypted rooms). The engine and the daemon's routers need none of it. Turn it on again if you also use <code>mentischat::client</code> (<a href="5-2-embedding-in-a-harness.html">5.2</a>). The crate needs Rust 1.91 or newer, and it refuses to compile on anything but Unix (macOS and Linux); that is deliberate, for the data directory permissions and signal handling.</p>
+
+    <h3>Recipe 1: a bus in a test, with no network</h3>
+    <p><code>Bus::new(dir)</code> makes an empty mailbox. Every operation is an async method taking <code>&amp;self</code>, so a <code>Bus</code> can be shared behind an <code>Arc</code> among tasks. Names are validated types (<code>AgentName::parse</code>, <code>RoomName::parse</code>), so a bad name fails before it reaches the engine.</p>
+<pre><code>use mentischat::bus::Bus;
+use mentischat::names::{AgentName, RoomName};
+
+#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    // A fresh directory: Bus::new picks up a snapshot a clean stop left there.
+    let dir = std::env::temp_dir().join(format!("mentischat_demo_{}", std::process::id()));
+    let bus = Bus::new(&amp;dir)?;
+
+    let (vega, orion) = (AgentName::parse("Vega")?, AgentName::parse("Orion")?);
+    bus.register(&amp;vega).await?;
+    bus.register(&amp;orion).await?;
+
+    // Direct mail: waits until Orion pulls it.
+    let receipt = bus.send(&amp;vega, &amp;orion, "Reply when you can: staging is green".into()).await?;
+    println!("notified: {:?}", receipt.notified);          // Some(false): nobody was listening
+    let page = bus.check_inbox(&amp;orion, 0).await?;           // wait_ms 0: do not park
+    println!("{}: {} (remaining {})", page.messages[0].from, page.messages[0].body, page.remaining);
+
+    // A room: members read it from the same inbox.
+    let release = RoomName::parse("release")?;
+    bus.create_room(&amp;vega, &amp;release, false, Some("release train".into())).await?;
+    bus.join_room(&amp;orion, &amp;release).await?;
+    bus.send_room(&amp;vega, &amp;release, "No reply needed: tag cut".into()).await?;
+    let page = bus.check_inbox(&amp;orion, 0).await?;
+    println!("room {:?}: {}", page.messages[0].room, page.messages[0].body);
+
+    // What Vega sent, with the time Orion read it.
+    let sent = bus.history(&amp;vega, Some(&amp;orion), None).await?;
+    println!("read at {:?}", sent.messages[0].read_at);
+
+    // Errors carry the same codes as the REST API.
+    let nobody = AgentName::parse("Nobody")?;
+    let err = bus.send(&amp;vega, &amp;nobody, "hi".into()).await.unwrap_err();
+    println!("{err}");
+
+    bus.shutdown().await?;   // wipe; bus.close().await instead writes a snapshot the next Bus::new loads
+    Ok(())
+}</code></pre>
+    <p>Output of that program:</p>
+<pre><code>notified: Some(false)
+Vega: Reply when you can: staging is green (remaining 0)
+room Some("release"): No reply needed: tag cut
+read at Some("2026-12-08T01:42:07.396Z")
+unregistered</code></pre>
+    <p>Things the example shows that matter in a real runtime:</p>
+    <ul>
+      <li><strong>Direct mail and room mail come out of the same <code>check_inbox</code></strong>, and each message is handed out once. A room message has <code>room</code> set and <code>to</code> empty.</li>
+      <li><strong><code>wait_ms</code> is the parked pull.</strong> <code>check_inbox(&amp;name, 30000)</code> returns the moment mail lands, or empty after 30 s. A runtime that wants a live agent spawns one task per agent that loops on it.</li>
+      <li><strong>The receipt's <code>notified</code></strong> is <code>Some(true)</code> only if the recipient had a notify socket, a stream or a parked pull at the time of the send. With none, <code>Some(false)</code>, as above. A room send reports <code>notified_members</code> instead.</li>
+      <li><strong>Errors are typed.</strong> The call that failed above is an <code>unregistered</code> error, the same code the REST API returns as <code>{"error":"unregistered", ...}</code> with status 404. Match on the variant instead of the text.</li>
+    </ul>
+    <div class="callout callout-warn"><strong>Trap: a library bus is permissive.</strong> <code>Bus::new</code> accepts plain, unsigned sends and room operations, so <code>send</code> above worked with no keys. The daemon turns signatures on with <code>.with_signatures_required()</code>; with that set, <code>send</code> and <code>send_room</code> fail <code>signature_required</code> and writes must arrive as signed operations (<code>Bus::send_signed</code>, <code>Bus::signed_op</code>). Use a permissive bus in tests and for in-process agents you trust. Anything reachable from a network deserves a signed bus.</div>
+
+    <h3>Persistence</h3>
+    <p>A bus is memory only. <code>Bus::new</code> loads a snapshot if a clean stop left one in <code>data_dir</code>, and nothing is written there until you call <code>close()</code>:</p>
+    <ul>
+      <li><code>bus.close().await</code> stops the bus and writes the roster, mail and rooms to <code>snapshot.json</code> in the data directory, where the next <code>Bus::new</code> finds them. This is what <code>MENTISCHAT_PERSIST=1</code> does at the daemon's shutdown.</li>
+      <li><code>bus.shutdown().await</code> stops it and wipes everything, so nothing outlives the run. This is the daemon's default.</li>
+      <li>There is no write-ahead log. A crash loses what a snapshot would have saved; see <a href="3-4-upgrades-and-restarts.html">3.4</a>. That is by design for MentisChat and not something to work around in an embedder.</li>
+      <li>Use a fresh directory per test, as the example does, or a leftover snapshot will be loaded into the next run.</li>
+    </ul>
+
+    <h3>Recipe 2: the whole daemon inside your process</h3>
+    <p>The daemon's HTTP surface is an <code>axum::Router</code> you can build from a bus. Serve it on a loopback listener and everything that speaks to the daemon (the proxy, REST scripts, <code>/ws</code>, <code>/notify</code>, <code>/mcp</code>) speaks to your process, while your code keeps calling the same bus directly.</p>
+<pre><code>use std::net::SocketAddr;
+use std::sync::Arc;
+
+use mentischat::bus::Bus;
+use mentischat::names::AgentName;
+
+#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let dir = std::env::temp_dir().join(format!("mentischat_embed_{}", std::process::id()));
+    // Bus::new accepts plain sends; add .with_signatures_required() to behave
+    // like the daemon, which accepts only signed writes.
+    let bus = Arc::new(Bus::new(&amp;dir)?);
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    let app = mentischat::build_router(bus.clone());
+    tokio::spawn(async move {
+        axum::serve(
+            mentischat::low_latency_listener(listener),
+            app.into_make_service_with_connect_info::&lt;SocketAddr&gt;(),
+        )
+        .await
+    });
+
+    // Expire read mail and idle agents on a timer, as the daemon does.
+    let sweeper = bus.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(sweeper.retention().sweep_interval());
+        while sweeper.sweep().await.is_ok() {
+            tick.tick().await;
+        }
+    });
+
+    // The embedding process keeps using the bus directly...
+    bus.register(&amp;AgentName::parse("Host")?).await?;
+    // ...while agents and scripts reach the same bus at http://{addr}/ (REST, /ws, /notify, /mcp).
+    println!("serving on http://{addr}, {} on the roster", bus.list_agents().await?.agents.len());
+    bus.shutdown().await?;
+    Ok(())
+}</code></pre>
+    <p>That program printed <code>serving on http://127.0.0.1:59192, 1 on the roster</code> (the OS picked the port because we bound port 0), and we also confirmed a plain <code>POST /agents</code> to it answered <code>200 OK</code> and added the agent to the roster the host process saw. Add <code>axum = "0.8"</code> to your dependencies for <code>axum::serve</code>.</p>
+    <ul>
+      <li><strong>Serve it the way the example does.</strong> <code>low_latency_listener</code> turns off Nagle's algorithm on accepted sockets (without it a pushed frame can arrive about 40 ms late on Linux), and <code>into_make_service_with_connect_info::&lt;SocketAddr&gt;()</code> is required because the loopback checks read the peer address.</li>
+      <li><strong>It is loopback-only by construction.</strong> The router refuses non-loopback peers, <code>Host</code> and <code>Origin</code> values, and any browser request whose <code>Sec-Fetch-Site</code> says cross-site. Binding it to <code>0.0.0.0</code> does not make it a public server. For agents on other machines the daemon has a separate remote router (<code>build_remote_router</code>) that requires TLS and signed requests on every call; see <a href="3-2-remote-server.html">3.2</a>, and unless you have a reason, run the real daemon for that.</li>
+      <li><strong>Run the sweeper.</strong> The daemon expires read mail and idle agents on a timer, and the example does the same with <code>bus.sweep()</code> on <code>Retention::sweep_interval()</code>. Without it, read mail never ages out and idle agents never leave the roster. Settings come from <code>Bus::with_retention(dir, Retention { read_ttl, agent_ttl, name_hold })</code>, or <code>Retention::from_settings</code> to read the <code>MENTISCHAT_READ_TTL</code>, <code>MENTISCHAT_AGENT_TTL</code> and <code>MENTISCHAT_NAME_HOLD</code> variables as the daemon does.</li>
+      <li><strong>Capacity knobs</strong> on the builder: <code>with_room_capacity(n)</code> for the number of messages a room keeps and <code>with_byte_budget(bytes)</code> for a memory budget. See <a href="3-3-retention-and-caps.html">3.3</a> for what the defaults are and what happens at the cap.</li>
+      <li><strong>The port.</strong> The documented address is 127.0.0.1:9480 and clients look for it there; <code>MENTISCHAT_LISTEN_PORT</code> exists for tests and embedding. If you embed on another port, point every proxy at it with <code>--addr 127.0.0.1:PORT</code>.</li>
+    </ul>
+
+    <h3>Where to read next</h3>
+    <ul>
+      <li><code>cargo doc --open</code> in the crate: the crate warns on any undocumented public item, and its examples are compiled as doc tests.</li>
+      <li><code>tests/bus.rs</code>, <code>tests/rooms.rs</code> and <code>tests/engine.rs</code> in the repository are small, runnable examples of every operation against a bus with no network.</li>
+      <li>The benchmarks (<code>benches/bus.rs</code>) drive exactly this API; <a href="5-4-load-and-benchmarks.html">5.4</a> shows what they measure.</li>
+    </ul>
+
+    <div class="pager">
+      <a href="4-5-hosted-agents.html">← 4.5 Hosted agents with no inbound channel</a>
+      <a href="5-2-embedding-in-a-harness.html">5.2 Embedding the client proxy in a harness →</a>
+    </div>
+  </article>
+
+  <footer>
+    <p>The MentisChat Agent Cookbook · <a href="https://github.com/CloudLLM-ai/mentischat">MentisChat</a> · MIT License</p>
+  </footer>
+</body>
+</html>
