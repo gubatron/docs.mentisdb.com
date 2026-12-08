@@ -258,7 +258,7 @@ claude mcp list"#}</code></pre>
                             " in "
                             <code>".mcp.json"</code>
                             ". The "
-                            <a href="/user#remote-setup-checklist">"remote setup checklist"</a>
+                            <a href="/mentisdb/user#remote-setup-checklist">"remote setup checklist"</a>
                             " has the equivalent snippets for Codex, VS Code and other harnesses."
                         </p>
 
@@ -280,6 +280,15 @@ claude mcp list"#}</code></pre>
                                 <strong>"Tools fail on one chain but work on another:"</strong>
                                 " the token is chain-scoped. Ask the user for a token that \
                                  includes that chain instead of writing to a different chain."
+                            </li>
+                            <li>
+                                <strong>"A tool call fails with JSON-RPC -32602 and a message:"</strong>
+                                " the request was wrong: an unknown skill or chain, a missing or malformed \
+                                 argument, an unregistered uploader. Since the release after 0.12.3 the message \
+                                 says which (earlier servers answered every such failure with "
+                                <code>"Internal server error"</code>
+                                "); read it, fix the call and retry. A real server fault still hides its detail \
+                                 and only the daemon log has it."
                             </li>
                             <li>
                                 <strong>"TLS or certificate error:"</strong>
@@ -743,6 +752,35 @@ claude mcp list"#}</code></pre>
                             ", and score breakdowns."
                         </p>
 
+                        <h3 id="probe-recall">"Multi-hop questions: probe, then ask about the entity"</h3>
+                        <p>
+                            "Unreleased, after 0.12.3. When no single memory answers a question (\"what did the agent who fixed the WAL \
+                             bug recommend for retries?\"), split it into short sub-questions, one fact each, and pass them to "
+                            <code>"mentisdb_probe"</code>
+                            " as "<code>"probes"</code>" (1 to 8, each at most 1000 bytes). Each probe runs as a ranked search with the \
+                             shared filters. The result has three parts: "<code>"results"</code>
+                            " (distinct thoughts, those several probes reached first, each listing its "<code>"probes"</code>
+                            "), "<code>"entities"</code>" (concepts, tags, entity types and names carried by hits of different probes: \
+                             candidates for what the question is about) and "<code>"probes"</code>" (each probe's intent signals and hit ids)."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_probe(\n\
+    probes: [\"who fixed the WAL bug\", \"retry library recommendation\"],\n\
+    limit: 5            // hits kept per probe, 1-25, default 5\n\
+    )\n\n\
+    // one entity stands out, e.g. \"Orion\":\n\
+    mentisdb_ranked_search(text: \"Orion retry recommendation\")"
+                            </code></pre>
+                        </div>
+                        <p>
+                            "If one entity stands out, ask about it with "<code>"mentisdb_ranked_search"</code>" ("<code>"concepts_any"</code>
+                            " or "<code>"tags_any"</code>", or its name in "<code>"text"</code>"). If none converges, rephrase the clues \
+                             and probe again. "<code>"text"</code>" and "<code>"offset"</code>" are refused. Results are lean by default \
+                             like ranked search; pass "<code>"compact: false"</code>" for full records. The CLI form is "
+                            <code>"mentisdb search probe -p CLUE -p CLUE"</code>", REST is "<code>"POST /v1/probe"</code>"."
+                        </p>
+
                         <h3>"Hits are lean by default"</h3>
                         <p>
                             "Over MCP, "
@@ -1047,6 +1085,7 @@ claude mcp list"#}</code></pre>
     content: \"--- ...frontmatter... ---\\n\\n# My Skill\\n...\",\n\
     format: \"markdown\"      // or \"json\"\n\
     skill_id: \"my-skill\",   // optional; derived from name if omitted\n\
+    scope: \"chain\",         // optional: \"chain\" or \"global\"\n\
     chain_key: \"default\"    // optional\n\
     )"
                             </code></pre>
@@ -1068,12 +1107,46 @@ claude mcp list"#}</code></pre>
                              so history remains immutable."
                         </p>
 
+                        <h3 id="chain-scoped-skills">"Chain-scoped skills"</h3>
+                        <p>
+                            "Unreleased, after 0.12.3. A skill is either "<strong>"global"</strong>" (every chain sees it) or "
+                            <strong>"private to one chain"</strong>". A private skill's id is "<code>"<chain>/<name>"</code>
+                            ", for example "<code>"paulina/file-naming"</code>". Only callers acting on that chain see it in "
+                            <code>"mentisdb_list_skills"</code>", "<code>"mentisdb_search_skill"</code>", "
+                            <code>"mentisdb_read_skill"</code>", "<code>"mentisdb_skill_versions"</code>" and the "
+                            <code>"available_skills"</code>" list in "<code>"mentisdb_bootstrap"</code>
+                            "; a skill outside your view answers as if it did not exist (404), so you cannot probe for another \
+                             chain's skills."
+                        </p>
+                        <ul>
+                            <li>
+                                "Your chain is the "<code>"chain_key"</code>" you pass, else the one a single-chain token is limited to, \
+                                 else the server default."
+                            </li>
+                            <li>
+                                <code>"mentisdb_upload_skill"</code>" takes "<code>"scope"</code>": "<code>"\"chain\""</code>
+                                " (private to that chain) or "<code>"\"global\""</code>". With a chain-scoped bearer token it defaults to "
+                                <code>"chain"</code>"; with a global token, to "<code>"global"</code>". The reply carries "
+                                <code>"chain_scope"</code>"."
+                            </li>
+                            <li>
+                                "A chain-scoped token can publish, deprecate, revoke and delete its own chain's skills. Publishing or \
+                                 changing a global skill with it fails with 403, and naming another chain with 401. Ask the user for a \
+                                 global token or an operator if a global skill needs changing."
+                            </li>
+                            <li>
+                                <code>"all_chains"</code>" (list and search) is for operators with a global token. The scope is part of the \
+                                 id, so to move a skill between scopes upload it again under the other one."
+                            </li>
+                        </ul>
+
                         // ── Searching and reading ────────────────────────────
                         <h3>"Finding and Reading Skills"</h3>
                         <ul>
                             <li>
                                 <code>"mentisdb_list_skills"</code>
-                                " — returns a summary list of all skills in the registry (id, name, description, version count, status)"
+                                " — returns a summary list of the skills your chain can see: the global ones plus the ones private to the chain (id, name, description, version count, status, chain_scope). "
+                                <code>"all_chains: true"</code>" lists every chain's and needs a global token"
                             </li>
                             <li>
                                 <code>"mentisdb_search_skill(text: \"rust api\")"</code>
@@ -2412,6 +2485,286 @@ claude mcp list"#}</code></pre>
                             " "
                             <code>"{ thoughts_copied, agents_remapped, source_deleted }"</code>
                             "."
+                        </p>
+
+                        // ── mentisdb_probe ───────────────────────────
+                        <h3>"mentisdb_probe"</h3>
+                        <p>
+                            "Multi-hop recall (unreleased, after 0.12.3). Runs 1 to 8 short clue-probing sub-questions as ranked searches with shared filters; see the retrieval section above for the workflow."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_probe(\n\
+    probes: [\"who fixed the WAL bug\", \"retry library recommendation\"],\n\
+    limit: 5\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"probes"</code>" (array of strings, required) — 1 to 8 sub-questions, each one clue, at most 1000 bytes"</li>
+                            <li><code>"limit"</code>" (integer, optional) — hits kept per probe, 1 to 25, default 5"</li>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                            <li><code>"thought_types, roles, tags_any, concepts_any, agent_ids"</code>" (arrays, optional) — shared filters"</li>
+                            <li><code>"since, until"</code>" (RFC 3339 strings, optional) — shared time bounds"</li>
+                            <li><code>"entity_type"</code>" (string, optional) — shared entity type filter"</li>
+                            <li><code>"include_invalidated"</code>" (boolean, optional) — include superseded or invalidated thoughts, default false"</li>
+                            <li><code>"graph, synonym_weight, compact"</code>" (optional) — graph expansion config, thesaurus weight (default 0.3), compact hits (lean by default over MCP)"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { probes, results, entities }: each probe's text, intent signals, total and hit ids; the distinct thoughts with the probes that reached them; and the entity candidates. text and offset are refused."
+                        </p>
+
+                        // ── mentisdb_summary_candidates ───────────────────────────
+                        <h3>"mentisdb_summary_candidates"</h3>
+                        <p>
+                            "Select deterministic source windows that could be summarized. It only selects candidates; it does not write a summary. Append the summary yourself with a Summary thought."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_summary_candidates(\n\
+    chain_key: \"my-project\",\n\
+    limit: 5\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                            <li><code>"config"</code>" (object, optional) — window selection settings"</li>
+                            <li><code>"offset, limit"</code>" (integers, optional) — paging"</li>
+                            <li><code>"text, thought_types, roles, tags_any, concepts_any, agent_ids, entity_type"</code>" (optional) — filters on the candidate sources"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { chain_key, total, candidates }, the candidate source windows. It does not accept source_episode."
+                        </p>
+
+                        // ── mentisdb_memory_markdown ───────────────────────────
+                        <h3>"mentisdb_memory_markdown"</h3>
+                        <p>
+                            "Export a MEMORY.md style Markdown summary of a chain, optionally filtered. Use it to hand memory to a tool that only reads files."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_memory_markdown(\n\
+    chain_key: \"my-project\",\n\
+    thought_types: [\"Decision\"],\n\
+    limit: 50\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                            <li><code>"text, thought_types, roles, tags_any, concepts_any, agent_ids, agent_names, agent_owners"</code>" (optional) — filters"</li>
+                            <li><code>"min_importance, min_confidence"</code>" (numbers, optional) — thresholds"</li>
+                            <li><code>"since, until"</code>" (RFC 3339 strings, optional) — time bounds"</li>
+                            <li><code>"limit, entity_type"</code>" (optional) — cap and entity type filter"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the Markdown text. Import it back with mentisdb_import_memory_markdown."
+                        </p>
+
+                        // ── mentisdb_list_entity_types ───────────────────────────
+                        <h3>"mentisdb_list_entity_types"</h3>
+                        <p>
+                            "List the entity types registered in a chain's entity type registry. Thoughts carry an optional entity_type label that search can filter on."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_list_entity_types(\n\
+    chain_key: \"my-project\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the registered entity types."
+                        </p>
+
+                        // ── mentisdb_upsert_entity_type ───────────────────────────
+                        <h3>"mentisdb_upsert_entity_type"</h3>
+                        <p>
+                            "Create or update an entity type record in the chain's registry."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_upsert_entity_type(\n\
+    chain_key: \"my-project\",\n\
+    entity_type: \"customer\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                            <li><code>"entity_type"</code>" (string, required) — the label to register"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the stored entity type record."
+                        </p>
+
+                        // ── mentisdb_get_access_policy ───────────────────────────
+                        <h3>"mentisdb_get_access_policy"</h3>
+                        <p>
+                            "Return the chain's write-access policy: mode (open, signed or allowlist), the governor or allow key set with its Merkle root, the genesis and head policy record hashes, and any rejected policy records. Read-only; changing the policy is operator-only."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_get_access_policy(\n\
+    chain_key: \"my-project\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the policy object described above. Use it to learn why an append was refused on a signed or allowlist chain."
+                        </p>
+
+                        // ── mentisdb_verify_signatures ───────────────────────────
+                        <h3>"mentisdb_verify_signatures"</h3>
+                        <p>
+                            "Re-verify every signature stored in a chain and replay its governance records."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_verify_signatures(\n\
+    chain_key: \"my-project\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " per-thought status (valid, unsigned or invalid), the signature version used, totals and the policy in force. It reads the whole chain, so call it on request, not on every turn."
+                        </p>
+
+                        // ── mentisdb_register_webhook ───────────────────────────
+                        <h3>"mentisdb_register_webhook"</h3>
+                        <p>
+                            "Register an HTTP callback that fires when thoughts are appended. Delivery is asynchronous and never blocks an append; a failed delivery is retried up to 3 times with backoff (1 s, 2 s, 4 s)."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_register_webhook(\n\
+    url: \"https://example.com/hook\",\n\
+    chain_key_filter: \"my-project\",\n\
+    thought_type_filter: [\"Decision\"]\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"url"</code>" (string, required) — endpoint to POST to"</li>
+                            <li><code>"chain_key_filter"</code>" (string, optional) — fire only for this chain; with a chain-scoped token it is required and must be inside the token's scope"</li>
+                            <li><code>"thought_type_filter"</code>" (array of strings, optional) — fire only for these thought types"</li>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the registration, including its id. Targets on private networks are refused unless the operator allows them (MENTISDB_WEBHOOK_ALLOWED_CIDRS)."
+                        </p>
+
+                        // ── mentisdb_list_webhooks ───────────────────────────
+                        <h3>"mentisdb_list_webhooks"</h3>
+                        <p>
+                            "List the registered webhooks. With bearer tokens enforced it needs a global token."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_list_webhooks()"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the webhook registrations."
+                        </p>
+
+                        // ── mentisdb_delete_webhook ───────────────────────────
+                        <h3>"mentisdb_delete_webhook"</h3>
+                        <p>
+                            "Remove a webhook by id. With bearer tokens enforced it needs a global token."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_delete_webhook(\n\
+    id: \"<uuid>\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"id"</code>" (string, required) — UUID of the registration"</li>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " whether the webhook was found and deleted."
+                        </p>
+
+                        // ── mentisdb_extract_memories ───────────────────────────
+                        <h3>"mentisdb_extract_memories"</h3>
+                        <p>
+                            "Ask the server's LLM to turn free-form text into typed memory records. Nothing is appended: review, validate and optionally sign the returned records, then append them with mentisdb_append. Only available on a daemon built with the llm-extraction feature (otherwise REST answers 501)."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_extract_memories(\n\
+    text: \"...free-form notes...\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"text"</code>" (string, required) — the text to extract from"</li>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key"</li>
+                            <li><code>"agent_id"</code>" (string, optional) — agent id for the extracted thoughts"</li>
+                            <li><code>"prompt_template"</code>" (string, optional) — custom prompt; {{text}} is the input and {{types}} the valid thought type names"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the proposed thought records."
                         </p>
                     </section>
 
