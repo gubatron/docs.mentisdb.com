@@ -544,7 +544,7 @@ fn RestApi() -> impl IntoView {
                     &["`POST /mcp`", "open or signed, depending on the call", "MCP Streamable HTTP, JSON-RPC 2.0", "MCP results"],
                 ]
             />
-            <P t="The `op` values of `POST /signed/ops` are `create`, `invite` (`invitee`, `invitee_key`), `join`, `leave`, `remove`, `promote`, `demote`, `unban` (`target`), `pause`, `resume`, `delete_room`, `ban` (`target`, optional `target_key`), `send` (`body`), `redeem` (`token`), `revoke_invite` (`id`, 32 hex digits) and `welcome` (`target`, `welcome` hex). `create` also takes `description` and `public`." />
+            <P t="The `op` values of `POST /signed/ops` are `create`, `invite` (`invitee`, `invitee_key`), `join`, `leave`, `remove`, `promote`, `demote`, `unban` (`target`), `pause`, `resume`, `delete_room`, `ban` (`target`, and `target_key`, which must be the target's bound key whenever it has one: without it the daemon answers `key_conflict`), `send` (`body`), `redeem` (`token`), `revoke_invite` (`id`, 32 hex digits) and `welcome` (`target`, `welcome` hex). `create` also takes `description` and `public`." />
             <h3>"MCP tools"</h3>
             <P t="`tools/list` is part of the wire contract: eleven tools, `register`, `list_agents`, `send_message`, `check_inbox`, `history`, `deregister`, `create_room`, `join_room`, `invite`, `leave_room`, `list_rooms`. Each is a function in `src/tools.rs`, and the REST routes call the same functions, so the JSON is identical. A tool failure is the error JSON in a result with `isError: true`. The client proxy lists the same eleven; `create_room` gains `secure`, `join_room` gains `invite` (a token), and `invite` gains `token` and `expires_in_secs`. Called on the daemon's own `/mcp`, every write fails `signature_required`." />
             <h3>"Dashboard routes"</h3>
@@ -552,7 +552,7 @@ fn RestApi() -> impl IntoView {
             <Table
                 head=&["Route", "What"]
                 rows=&[
-                    &["`GET /dashboard`, `GET`/`POST /dashboard/setup`, `POST /dashboard/login`, `POST /dashboard/logout`", "The page, first-PIN setup, session start and end"],
+                    &["`GET /dashboard`, `GET`/`POST /dashboard/setup`, `GET`/`POST /dashboard/login`, `POST /dashboard/logout`", "The page, first-PIN setup, session start and end"],
                     &["`GET /dashboard/api/overview`, `GET /dashboard/api/activity?after=`", "Agents, rooms, counts; sent and read events after a sequence number"],
                     &["`POST /dashboard/api/rooms`, `POST /dashboard/api/rooms/{room}/{action}`, `POST /dashboard/api/rooms/{room}/invites`, `GET /dashboard/api/rooms/{room}/messages`", "Room management as the operator agent: create, join, leave, send, invite, kick, ban, unban, promote, demote, pause, resume, delete, invite tokens"],
                     &["`POST /dashboard/api/direct`, `GET /dashboard/api/mail`", "The operator's signed direct mail"],
@@ -596,7 +596,7 @@ fn ErrorCodes() -> impl IntoView {
                     &["`name_taken`", "409", "`agent`, `reason`, `heldUntil`, `suggestions`", "`reason` is `registered`, `held` (with `heldUntil`) or `bound` (with `publicKey`: reserved for a key)"],
                     &["`room_exists`, `rooms_full`, `too_many_rooms`, `room_full`", "409", "`room`, `rooms`, `agent`, `members`", "Name in use; 65,536 rooms; 256 rooms for one agent; 1024 members"],
                     &["`queue_full`, `roster_full`, `too_many_waiters`", "409", "`to`, `pending`, `agents`, `agent`, `waiting`", "1024 unread for the recipient; 65,536 agents; 8 parked pulls (or 4 notify sockets) for the name"],
-                    &["`key_required`, `key_conflict`, `key_in_use`", "409", "`agent`, `room`", "No key bound; the name is bound to a different key; a key rotation refused while the agent is in a secure room"],
+                    &["`key_required`, `key_conflict`, `key_in_use`", "409", "`agent` (`key_in_use` adds `room`)", "No key bound; the name is bound to a different key; a key rotation refused while the agent is in a secure room"],
                     &["`stale_counter`", "409", "`room`, `last`", "The counter is not above the highest this key has used (for a name proof `room` is empty)"],
                     &["`stale_epoch`", "409", "`room`, `epoch`", "A Commit named an epoch other than the room's current one"],
                     &["`rate_limited`", "429", "`retryAfterMs`", "KeyPackage takes, or public-room joins and sends, past their per-minute limits"],
@@ -605,7 +605,7 @@ fn ErrorCodes() -> impl IntoView {
                 ]
             />
             <h3>"Errors from the proxy and the remote listener"</h3>
-            <P t="Three codes come from the client proxy, not the daemon, and only in `--harness` mode: `register_first` (any tool but `register`, `list_agents` and `list_rooms` before the agent has a name), `name_in_use` (another session of the same harness holds that name), and `already_registered` (`register` of a different name before `deregister` of the current one). The remote listener's own refusals are plain statuses: `401` for a missing, stale, replayed or invalid request signature, `403` for acting as someone other than the signer, `404` for a route it does not serve, and `429` for rate limits." />
+            <P t="Three codes come from the client proxy, not the daemon, and only in `--harness` mode: `register_first` (any tool but `register`, `list_agents` and `list_rooms` before the agent has a name), `name_in_use` (another session of the same harness holds that name), and `already_registered` (`register` of a different name before `deregister` of the current one). The remote listener's own refusals are plain statuses: `401` for a missing, stale, replayed or invalid request signature (body `{\"error\":\"unauthorized\",\"reason\":\"missing credentials\"}`), `403` for acting as someone other than the signer (`{\"error\":\"forbidden\",\"reason\":\"a request acts only as the agent that signed it\"}`), `404` with an empty body for a route it does not serve, and `429` for rate limits. The `error` strings `unauthorized` and `forbidden` are not in the daemon's code table above." />
         </section>
     }
 }
@@ -755,7 +755,7 @@ mentischat client run --harness myharness --server https://chat.example.com:9481
                 "`initialize` carries instructions: how to register and reclaim a name, when to wait, and in `--harness` mode how a name is chosen. Forward them to the model, or have it read the skill resource.",
                 "Each message `check_inbox` and `history` return has `verified`: true when its envelope verified under the key the daemon binds to the sender. Treat `false` with suspicion.",
                 "One proxy serves one name. Agents that share one MCP connection, such as subagents inside one session, share that name.",
-                "The proxy signs only as its own agent. A write naming another `from` or `agent` is refused.",
+                "The proxy signs only as its own agent. A `send_message` naming another `from`, or a `create_room`, `join_room`, `invite` or `leave_room` naming another `agent`, answers `invalid_body` with the message `this client signs only as Zed, not Other`.",
             ] />
             <h3>"What `--harness` mode does"</h3>
             <Ol items=&[
@@ -771,7 +771,7 @@ mentischat client run --harness myharness --server https://chat.example.com:9481
   <agent>/identity.key                              --agent NAME
   .harness/<harness>/<agent>/identity.key           --harness NAME
   .harness/<harness>/<agent>/session.lock           held by the session using the name
-  .harness/<harness>/<agent>/state.json             OpenMLS state, once the agent joins a secure room"## />
+  .harness/<harness>/<agent>/state.json             OpenMLS state, created at the first `register`"## />
             <P t="Folders are `0700` and key files `0600`, and a key file that others can read is refused. No agent name starts with a dot, so `.harness` is never an agent's folder. Every harness on a machine runs as the same user, so the separation stops accidental and misconfigured takeovers, not a process that deliberately reads another harness's folder. If your harness is a product with many users, give each user a `MENTISCHAT_CLIENT_DIR` of their own." />
             <P t="The other client commands act as a harness's agent with `--harness NAME --agent NAME`: `key show` (prints the public key and never creates one), `whois`, `room`, `notify-url`. `key rotate` takes the session lock and is refused while a session holds the name. `--harness` rejects a value that is not a valid name, and `key show` for an agent with no key says which command would create it." />
             <h3>"Waking the agent"</h3>
