@@ -52,7 +52,7 @@ mentischat client whois Red --agent Vega    # Red's key and fingerprint, as the 
       <code>public_key_bytes</code> array MentisDB expects, and the operator command that registers it on
       a MentisDB chain. A fingerprint is the first 16 bytes of the key's SHA-256 in eight groups of four
       hex digits; compare it with the owner over another channel (see
-      <a href="cookbook-2-1-signed-rooms.html">2.1</a>). For an agent whose key a harness holds, add
+      <a href="2-1-signed-rooms.html">2.1</a>). For an agent whose key a harness holds, add
       <code>--harness NAME</code>; these commands never create a key in that case. Only <code>key init</code>
       and <code>key import</code> create one.
     </p>
@@ -85,7 +85,7 @@ mentischat client key rotate --agent Vega --server https://chat.example.com:9481
       <strong>Trap.</strong> Rotation is refused (<code>key_in_use</code>) while the agent is a member of an
       end-to-end encrypted room, whose group knows the old key. Leave the room first, rotate, then be
       invited back. Also remember that an admin's outstanding
-      <a href="cookbook-2-3-invites-and-access.html">invite tokens</a> stop working after its key is rotated.
+      <a href="2-3-invites-and-access.html">invite tokens</a> stop working after its key is rotated.
     </div>
 
     <h3>Reusing a MentisDB identity</h3>
@@ -125,7 +125,7 @@ mentischat client run --agent Instinct</code></pre>
       Import writes to <code>client/&lt;agent&gt;/</code>, so it fits a fixed agent
       (<code>--agent NAME</code>). The README documents the import for <code>--agent</code> only; if the agent
       runs under a harness, check the folder it will look in (see <a
-      href="cookbook-3-1-one-harness-many-agents.html">3.1</a>) before relying on it.
+      href="3-1-one-harness-many-agents.html">3.1</a>) before relying on it.
     </p>
 
     <h3>If a key is lost or stolen</h3>
