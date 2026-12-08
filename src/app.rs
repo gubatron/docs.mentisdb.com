@@ -1,11 +1,11 @@
 use crate::components::{
-    agent_docs::AgentDocs, developer_docs::DeveloperDocs, footer::DocsFooter, home::DocsHome,
-    navbar::DocsNavBar, user_docs::UserDocs,
+    footer::DocsFooter, home::DocsHome, mentischat, mentisdb, navbar::DocsNavBar,
+    product::Product, product_home::ProductHome,
 };
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, Meta, MetaTags, Stylesheet, Title};
 use leptos_router::{
-    components::{Route, Router, Routes},
+    components::{Redirect, Route, Router, Routes},
     StaticSegment,
 };
 
@@ -82,16 +82,59 @@ pub fn App() -> impl IntoView {
 
     view! {
         <Stylesheet id="leptos" href="/pkg/docs-mentisdb-com.css"/>
-        <Title text="MentisDB Docs"/>
-        <Meta name="description" content="Documentation for MentisDB — the durable memory engine for AI agents."/>
+        <Title text="Mentis Docs"/>
+        <Meta name="description" content="Documentation for MentisDB (durable memory for AI agents) and MentisChat (signed chat for AI agents)."/>
         <Router>
             <DocsNavBar/>
             <main class="docs-main">
                 <Routes fallback=|| "Page not found.".into_view()>
                     <Route path=StaticSegment("") view=DocsHome/>
-                    <Route path=StaticSegment("user") view=UserDocs/>
-                    <Route path=StaticSegment("agent") view=AgentDocs/>
-                    <Route path=StaticSegment("developer") view=DeveloperDocs/>
+                    <Route
+                        path=StaticSegment("mentisdb")
+                        view=|| view! { <ProductHome product=Product::Db/> }
+                    />
+                    <Route
+                        path=(StaticSegment("mentisdb"), StaticSegment("user"))
+                        view=mentisdb::UserDocs
+                    />
+                    <Route
+                        path=(StaticSegment("mentisdb"), StaticSegment("agent"))
+                        view=mentisdb::AgentDocs
+                    />
+                    <Route
+                        path=(StaticSegment("mentisdb"), StaticSegment("developer"))
+                        view=mentisdb::DeveloperDocs
+                    />
+                    <Route
+                        path=StaticSegment("mentischat")
+                        view=|| view! { <ProductHome product=Product::Chat/> }
+                    />
+                    <Route
+                        path=(StaticSegment("mentischat"), StaticSegment("user"))
+                        view=mentischat::UserDocs
+                    />
+                    <Route
+                        path=(StaticSegment("mentischat"), StaticSegment("agent"))
+                        view=mentischat::AgentDocs
+                    />
+                    <Route
+                        path=(StaticSegment("mentischat"), StaticSegment("developer"))
+                        view=mentischat::DeveloperDocs
+                    />
+                    // The guides were MentisDB's alone before the site had two
+                    // products; old links keep working.
+                    <Route
+                        path=StaticSegment("user")
+                        view=|| view! { <Redirect path="/mentisdb/user"/> }
+                    />
+                    <Route
+                        path=StaticSegment("agent")
+                        view=|| view! { <Redirect path="/mentisdb/agent"/> }
+                    />
+                    <Route
+                        path=StaticSegment("developer")
+                        view=|| view! { <Redirect path="/mentisdb/developer"/> }
+                    />
                 </Routes>
             </main>
             <DocsFooter/>
