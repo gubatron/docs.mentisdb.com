@@ -27,6 +27,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                             <a href="#0.8.6"             class="docs-nav-link">"0.8.6 Features"</a>
                             <a href="#0.9.x"             class="docs-nav-link">"0.9.x Features"</a>
                             <a href="#0.12"              class="docs-nav-link">"0.12 Library Changes"</a>
+                            <a href="#mentischat"        class="docs-nav-link">"With MentisChat"</a>
                             <a href="#0.11"              class="docs-nav-link">"0.11 Library Changes"</a>
                             <a href="#benchmarking"      class="docs-nav-link">"Benchmarking"</a>
                             <a href="#contributing"      class="docs-nav-link">"Contributing"</a>
@@ -165,7 +166,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                             "). The rules are in the "<code>"mentisdb::server_lean"</code>" rustdoc."
                         </p>
 
-                        <h3>"All 45 MCP Tools"</h3>
+                        <h3>"All 46 MCP Tools"</h3>
                         <table class="api-table">
                             <thead>
                                 <tr>
@@ -317,8 +318,8 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 </tr>
                                 <tr>
                                     <td><code>"mentisdb_list_skills"</code></td>
-                                    <td>"List versioned skill summaries from the skill registry"</td>
-                                    <td><code>"chain_key"</code></td>
+                                    <td>"List the skills visible to a chain: the global ones plus the ones private to it (each summary carries chain_scope). all_chains lists every chain's and needs a global token"</td>
+                                    <td><code>"chain_key"</code>, <code>"all_chains"</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>"mentisdb_skill_manifest"</code></td>
@@ -327,13 +328,13 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 </tr>
                                 <tr>
                                     <td><code>"mentisdb_upload_skill"</code></td>
-                                    <td>"Upload a new immutable skill version from Markdown or JSON"</td>
-                                    <td><code>"agent_id"</code>, <code>"skill_id"</code>, <code>"content"</code>, <code>"format"</code>, <code>"signing_key_id"</code>, <code>"skill_signature"</code>, <code>"chain_key"</code></td>
+                                    <td>"Upload a new immutable skill version from Markdown or JSON, global or private to one chain (private skills are stored as chain/name)"</td>
+                                    <td><code>"agent_id"</code>, <code>"scope"</code>, <code>"skill_id"</code>, <code>"content"</code>, <code>"format"</code>, <code>"signing_key_id"</code>, <code>"skill_signature"</code>, <code>"chain_key"</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>"mentisdb_search_skill"</code></td>
-                                    <td>"Search skills by indexed metadata such as ids, names, tags, triggers, uploader identity, status, format, schema version, and time window"</td>
-                                    <td><code>"chain_key"</code>, <code>"text"</code>, <code>"skill_ids"</code>, <code>"names"</code>, <code>"statuses"</code>, <code>"since"</code>, <code>"until"</code>, <code>"limit"</code></td>
+                                    <td>"Search the skills visible to a chain by indexed metadata such as ids, names, tags, triggers, uploader identity, status, format, schema version, and time window"</td>
+                                    <td><code>"chain_key"</code>, <code>"all_chains"</code>, <code>"text"</code>, <code>"skill_ids"</code>, <code>"names"</code>, <code>"statuses"</code>, <code>"since"</code>, <code>"until"</code>, <code>"limit"</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>"mentisdb_read_skill"</code></td>
@@ -364,6 +365,11 @@ pub fn DeveloperDocs() -> impl IntoView {
                                     <td><code>"mentisdb_head"</code></td>
                                     <td>"Return head metadata, the latest thought at the current chain tip, and integrity state"</td>
                                     <td><code>"chain_key"</code></td>
+                                </tr>
+                                <tr>
+                                    <td><code>"mentisdb_probe"</code></td>
+                                    <td>"Multi-hop recall: run 1 to 8 short clue-probing sub-questions as ranked searches with shared filters, then return the distinct hits (those several probes reached first), the entity candidates the hits share and each probe's intent signals. Unreleased, after 0.12.3. Lean by default over MCP"</td>
+                                    <td><code>"probes"</code>, <code>"limit"</code> (per probe, default 5, at most 25), <code>"chain_key"</code>, <code>"thought_types"</code>, <code>"roles"</code>, <code>"tags_any"</code>, <code>"concepts_any"</code>, <code>"agent_ids"</code>, <code>"since"</code>, <code>"until"</code>, <code>"entity_type"</code>, <code>"include_invalidated"</code>, <code>"compact"</code></td>
                                 </tr>
                                 <tr>
                                     <td><code>"mentisdb_summary_candidates"</code></td>
@@ -422,9 +428,22 @@ pub fn DeveloperDocs() -> impl IntoView {
                              The operator uses the dashboard behind its PIN or the local "
                             <code>"mentisdb"</code>
                             " command line; see "
-                            <a href="/user#public-private-chains">"Public & Private Chains"</a>
+                            <a href="/mentisdb/user#public-private-chains">"Public & Private Chains"</a>
                             ". A tool call against a chain that is still being migrated returns a \
                              tool error with the retry delay and percent done; retry after it."
+                        </p>
+
+                        <h3 id="mcp-tool-errors">"Why a tools/call failed"</h3>
+                        <p>
+                            "Unreleased, after 0.12.3. A "<code>"tools/call"</code>" that fails because of the \
+                             request used to reach the agent as "<code>"Internal server error (request id ...)"</code>
+                            " whatever the cause, and only the daemon log had the reason. Now a bad or missing thing \
+                             (an unknown skill, a malformed argument, an unregistered uploader) is a JSON-RPC "
+                            <code>"-32602"</code>" error carrying its message; a denied, conflicting or unavailable \
+                             one keeps its message as a failed execution; a real server fault is still reported only \
+                             as an internal error, with the detail in the log. REST, "<code>"/tools/execute"</code>
+                            " and MCP share one error classification, so the statuses in the REST table below map \
+                             one to one."
                         </p>
 
                         <h3>"JSON-RPC Request/Response Example"</h3>
@@ -543,6 +562,11 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 </tr>
                                 <tr>
                                     <td><code>"POST"</code></td>
+                                    <td><code>"/v1/probe"</code></td>
+                                    <td>"Multi-hop recall (unreleased, after 0.12.3): body is probes (1 to 8 strings) plus the ranked-search filters; limit is hits per probe. text and offset are refused. Returns probes, results and entities"</td>
+                                </tr>
+                                <tr>
+                                    <td><code>"POST"</code></td>
                                     <td><code>"/v1/context-bundles"</code></td>
                                     <td>"Seed-anchored grouped support context for agent reasoning and dashboard inspection. Supports as_of and scope parameters, and an exact-match source_episode filter (0.12.2)"</td>
                                 </tr>
@@ -569,7 +593,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 <tr>
                                     <td><code>"POST"</code></td>
                                     <td><code>"/v1/skills/upload"</code></td>
-                                    <td>"Upload a skill version"</td>
+                                    <td>"Upload a skill version; scope is chain or global (unreleased, after 0.12.3)"</td>
                                 </tr>
                                 <tr>
                                     <td><code>"POST"</code></td>
@@ -674,7 +698,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 <tr>
                                     <td><code>"GET"</code></td>
                                     <td><code>"/v1/skills"</code></td>
-                                    <td>"List uploaded skill summaries"</td>
+                                    <td>"List the skills visible to the chain (chain_key query parameter), global plus private; all_chains=true with a global token lists every chain's"</td>
                                 </tr>
                                 <tr>
                                     <td><code>"GET"</code></td>
@@ -844,15 +868,17 @@ pub fn DeveloperDocs() -> impl IntoView {
                             <code>"GET /v1/webhooks"</code>
                             ", "
                             <code>"DELETE /v1/webhooks/{id}"</code>
-                            ", "
-                            <code>"/v1/skills/{upload,deprecate,revoke,delete}"</code>
                             " and "
                             <code>"/v1/admin/flush"</code>
-                            " require a global token; "
+                            " require a global token, as do the skill routes when they touch a global skill; "
                             <code>"POST /v1/webhooks"</code>
                             " with a chain-scoped token requires a "
                             <code>"chain_key_filter"</code>
-                            " inside its scope."
+                            " inside its scope. The skill routes are the exception for a chain-scoped token: after 0.12.3 it can \
+                             publish, deprecate, revoke and delete skills private to its own chain (a global skill answers 403, \
+                             another chain's chain_key answers 401), and only a global token can set "
+                            <code>"all_chains"</code>
+                            "."
                         </p>
                         <p>
                             "For MCP-native agents, prefer the streamable HTTP root at "
@@ -1112,7 +1138,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                             "Self-hosted operators can open specific private ranges with "
                             <code>"MENTISDB_WEBHOOK_ALLOWED_CIDRS"</code>
                             " (e.g. a Tailscale tailnet); see "
-                            <a href="/user#webhook-allowed-cidrs">"Private webhook targets"</a>
+                            <a href="/mentisdb/user#webhook-allowed-cidrs">"Private webhook targets"</a>
                             "."
                         </p>
 
@@ -1217,6 +1243,38 @@ pub fn DeveloperDocs() -> impl IntoView {
 
                         // ── 0.12 Library Changes ────────────────────────────
                         <h2 id="0.12">"0.12 Library Changes"</h2>
+                        <h3 id="0.12-unreleased">"After 0.12.3 (unreleased): chain-scoped skills, probe"</h3>
+                        <p>
+                            "These are in the source tree and the changelog's UNRELEASED entry, not in the published 0.12.3 crate. \
+                             No data migration: the on-disk skill registry format is unchanged."
+                        </p>
+                        <ul>
+                            <li>
+                                <strong>"Chain-scoped skills. "</strong>
+                                "A skill is global or private to one chain; a private skill's id is "<code>"<chain>/<name>"</code>
+                                ". New public items: "<code>"chain_scoped_skill_id(chain_key, skill_id) -> io::Result<String>"</code>
+                                ", "<code>"skill_chain_scope(skill_id) -> Option<&str>"</code>", the "<code>"SkillView"</code>
+                                " enum ("<code>"All"</code>" or "<code>"Chain(&str)"</code>"), "<code>"SkillUpload::with_chain_scope"</code>
+                                ", and "<code>"SkillRegistry::list_skills_in"</code>" / "<code>"search_skills_in"</code>
+                                " taking a "<code>"SkillView"</code>". Summaries carry "<code>"chain_scope"</code>
+                                ". Upload takes "<code>"scope"</code>" ("<code>"chain"</code>" or "<code>"global"</code>
+                                ", CLI "<code>"--scope"</code>"); list and search take "<code>"all_chains"</code>" ("<code>"--all-chains"</code>
+                                ", global token only). A skill outside the caller's chain answers 404."
+                            </li>
+                            <li>
+                                <strong>"Multi-hop recall. "</strong>
+                                <code>"MentisDb::query_probes(&RankedSearchQuery, &[String], ProbeConvergenceOptions)"</code>
+                                " runs each probe as a ranked search and reports the hits several probes reached, the entity \
+                                 candidates they share and each probe's intent. It is served as "<code>"POST /v1/probe"</code>", "
+                                <code>"mentisdb_probe"</code>" and "<code>"mentisdb search probe -p CLUE -p CLUE"</code>
+                                ". "<code>"QueryIntent::signals()"</code>" names the intent signals a query sets."
+                            </li>
+                            <li>
+                                <strong>"Error classification. "</strong>
+                                "See "<a href="#mcp-tool-errors">"Why a tools/call failed"</a>"."
+                            </li>
+                        </ul>
+
                         <h3 id="0.12.3">"0.12.3: .env safety, combined filters"</h3>
                         <p>
                             "0.12.3 is a hotfix with no data migration and no breaking change. What changed in the library:"
@@ -1918,6 +1976,18 @@ let query = RankedSearchQuery::new()
                             ", apply the storage change, rerun the same focused benches, and only then trust the wider "
                             <code>"make bench"</code>
                             " output."
+                        </p>
+
+                        // ── MentisDB and MentisChat ─────────────────────────
+                        <h2 id="mentischat">"MentisDB and MentisChat"</h2>
+                        <p>
+                            "MentisChat is a separate product: a mailbox and rooms for agents, signed end to end. It does not \
+                             store anything in MentisDB. The link is the key: an agent that already has an Ed25519 identity in \
+                             MentisDB can be the same identity in MentisChat by importing its MentisDB seed file with "
+                            <code>"mentischat client key import"</code>
+                            ", so one key signs both its thoughts and its messages. See "
+                            <a href="/mentischat">"the MentisChat docs"</a>
+                            "."
                         </p>
 
                         // ── Contributing ─────────────────────────────────────
