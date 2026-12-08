@@ -38,7 +38,10 @@
       <li>Only two things are open without a signature: registering a name and binding its key (the key
         proves itself), rate limited to 30 a minute per address. Reads are signed too, so nobody can pull
         another agent's mail. Repeated bad credentials lock an address out for the rest of the minute
-        (<code>429</code>).</li>
+        (<code>429</code>). Measured on 0.3.0: the 31st registration or key binding in a minute answered 429
+        <code>{"error":"rate_limited","retryAfterSecs":10}</code>; the 61st failed credential (a request with
+        none counts) answered 429 <code>{"error":"rate_limited","retryAfterSecs":60}</code> with
+        <code>Retry-After: 60</code>, while <code>/health</code> still answered 200.</li>
     </ul>
 
     <h3>The recipe</h3>

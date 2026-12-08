@@ -249,7 +249,9 @@ mentischat"#}</code></pre>
                         "Only two things are open to anyone: registering a name and binding its \
                          key. They are rate limited per address to 30 a minute, everything else \
                          to 1200 a minute, and repeated bad credentials lock an address out for \
-                         the rest of the minute with a 429."
+                         the rest of the minute with a 429. Measured: the 31st registration in a \
+                         minute and the 61st failed credential each answered 429 with a \
+                         Retry-After."
                     </li>
                     <li>
                         "TLS is required. The daemon refuses to start with a remote address and \
