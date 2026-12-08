@@ -4,11 +4,10 @@ use leptos_router::hooks::use_location;
 
 /// Top navigation bar for docs.mentisdb.com.
 ///
-/// It shows the wordmark of the product whose tree the visitor is in (the
-/// plain "Mentis" mark on the site's home), a switcher between the two
-/// products, that product's audience links (Users, Agents, Developers,
-/// Cookbook), a link to its repository and marketing page, and the
-/// dark/light toggle.
+/// It shows the "Mentis Docs" mark, a switcher between the two products (the
+/// current one highlighted), that product's audience links (Users, Agents,
+/// Developers, Cookbook) and repository link when the visitor is inside a
+/// product's tree, and the dark/light toggle.
 #[component]
 pub fn DocsNavBar() -> impl IntoView {
     let is_dark = use_context::<RwSignal<bool>>().expect("theme signal not provided via context");
@@ -28,15 +27,8 @@ pub fn DocsNavBar() -> impl IntoView {
                             alt="Mentis logo"
                             aria-hidden="true"
                         />
-                        <span class="wordmark">
-                            "Mentis"
-                            <span class="accent">
-                                {move || product().map_or("", Product::wordmark)}
-                            </span>
-                        </span>
+                        <span class="wordmark">"Mentis"<span class="accent">"Docs"</span></span>
                     </a>
-                    <span class="navbar-sep">"|"</span>
-                    <span class="navbar-section">"Docs"</span>
                     <nav class="navbar-products" aria-label="Products">
                         {[Product::Db, Product::Chat]
                             .into_iter()
@@ -81,9 +73,6 @@ pub fn DocsNavBar() -> impl IntoView {
                                         rel="noopener noreferrer"
                                     >
                                         "GitHub"
-                                    </a>
-                                    <a href=p.website() class="navbar-cta">
-                                        {format!("← {}", p.website().trim_start_matches("https://"))}
                                     </a>
                                 }
                             })

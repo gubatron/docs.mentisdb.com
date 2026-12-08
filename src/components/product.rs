@@ -46,14 +46,6 @@ impl Product {
         }
     }
 
-    /// What follows "Mentis" in the wordmark.
-    pub fn wordmark(self) -> &'static str {
-        match self {
-            Self::Db => "DB",
-            Self::Chat => "Chat",
-        }
-    }
-
     /// The product's source repository.
     pub fn github(self) -> &'static str {
         match self {
