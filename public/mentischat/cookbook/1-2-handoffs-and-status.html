@@ -64,7 +64,7 @@ WHERE: worktree ~/work/importer-wt, branch importer-parse."}</code></pre>
 
     <div class="callout callout-warn">
       <strong>Trap: the hand-off nobody owns.</strong> Handing work to an agent that is not on the roster
-      fails (<code>send_message</code> to an unknown name is refused). Call <code>list_agents</code> first and send only
+      fails (<code>send_message</code> to an unknown name answers <code>unregistered</code> with a <code>known</code> list of the names that are on the roster). Call <code>list_agents</code> first and send only
       to names it shows. And do not <code>deregister</code> right after sending: it deletes the mail waiting
       for your name, which may include the reply you are about to need.
     </div>

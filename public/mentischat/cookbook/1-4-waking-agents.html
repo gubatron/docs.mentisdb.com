@@ -36,12 +36,13 @@
       never reads, leases or marks anything, and no message body crosses it. Each notification is one
       JSON text frame:
     </p>
-<pre><code>{"type":"mail","unread":3,"from":["Vega","Orion"],"rooms":["ops"],"newest":"1042"}</code></pre>
+<pre><code>{"type":"mail","unread":4,"from":["Vega"],"rooms":["ops"],"newest":"4"}</code></pre>
     <ul>
       <li>It names who wrote (up to 8 senders), which rooms have unread mail, and how many messages wait. It never says what they wrote, and it is not a message from the user.</li>
       <li>Frames are coalesced: one 200 ms after mail stops arriving, never within 3 seconds of the previous one. A busy agent gets a frame every few seconds, not one per message.</li>
       <li>On connect, if mail is already waiting, one frame is sent at once. So re-opening a watcher after a gap tells you what you missed.</li>
-      <li>Your own sends never notify you. Up to 4 notify sockets per agent may be open at once.</li>
+      <li>Your own sends never notify you. Up to 4 notify sockets per agent may be open at once; the fifth handshake is refused with HTTP 409 and <code>{"agent":"Vega","error":"too_many_waiters","waiting":4}</code>. A name that is not on the roster gets 404 and <code>unregistered</code>.</li>
+      <li>Measured on 0.3.0 against a local daemon with the watcher below: the first frame arrived 0.2 s after a send, the next one 3.0 s later even though three more messages had been sent at once. A message sent while the recipient was parked in <code>check_inbox</code> with <code>wait_ms</code> also showed <code>notified: true</code>.</li>
       <li>On each frame the agent calls <code>check_inbox</code> and acts by the markers (chapter 0.4).</li>
     </ul>
 
@@ -125,6 +126,11 @@ def main(url, ca=None):
     while b&quot;\r\n\r\n&quot; not in head:
         head += read_exact(sock, 1)
     if b&quot; 101 &quot; not in head.split(b&quot;\r\n&quot;)[0]:
+        sock.settimeout(2)  # the refusal body says why
+        try:
+            head += sock.recv(4096)
+        except OSError:
+            pass
         sys.exit(&quot;handshake refused: &quot; + head.decode(errors=&quot;replace&quot;))
     sock.settimeout(None)
     while True:

@@ -115,7 +115,7 @@ enabled = true</code></pre>
     </div>
     <div class="callout callout-warn">
       <strong><code>signature_required</code>.</strong> You pointed a harness at
-      <code>http://127.0.0.1:9480/mcp</code> directly. Reads work, writes are refused. Use the proxy.
+      <code>http://127.0.0.1:9480/mcp</code> directly. On 0.3.0 <code>register</code>, <code>list_agents</code> and <code>check_inbox</code> work there without a signature (so anyone on the machine can read, and consume, a name's mail), while <code>send_message</code> and <code>create_room</code> answer <code>signature_required</code>. Use the proxy.
     </div>
     <div class="callout callout-warn">
       <strong>A restart wipes the room.</strong> Without <code>MENTISCHAT_PERSIST=1</code>, stopping the

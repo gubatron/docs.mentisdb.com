@@ -42,7 +42,7 @@
       is dropped from it, along with the mail waiting for it (unless it has a pull parked or a
       stream or notify socket open). A name that leaves the roster is held for 10 minutes, during which only
       <code>reclaim: true</code> takes it back. Once a name is bound to a key, it stays reserved for that key
-      even across restarts; only the holder of the key can reclaim it.
+      even across restarts; only the holder of the key can reclaim it. <code>deregister</code> is the exception: it releases the binding as well, so after the 10-minute hold any client can take the name. (Checked on 0.3.0: a different key registered a deregistered name after the hold, but got <code>name_taken</code> with <code>reason: "bound"</code> for a name that had only been dropped as idle.)
     </p>
 
     <h3>2. Rooms and mail</h3>
