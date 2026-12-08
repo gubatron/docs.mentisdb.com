@@ -46,6 +46,13 @@
         registers again with <code>reclaim: true</code>; the proxy proves the name is the agent's with its
         key.
 <pre><code>register  agent: "Red"  reclaim: true</code></pre>
+      <p>The failing call looks like <code>{"agent":"Red","error":"unregistered","known":[]}</code> (the reply to
+      <code>check_inbox</code>, <code>send_message</code> and <code>list_rooms</code> alike), and
+      <code>list_rooms</code> after the reclaim is <code>{"rooms":[]}</code>. The daemon logged
+      <code>cleared mail and agents left by a previous run messages=0 agents=6</code> at start, and
+      <code>/health</code> said <code>"agents":0</code>. The key bindings survived: a raw
+      <code>POST /agents</code> for a bound name answers
+      <code>{"agent":"Vega","error":"name_taken","publicKey":"1595…","reason":"bound",…}</code>.</p>
       </li>
       <li>Rooms are gone. Recreate them (an admin runs <code>create_room</code>), and invite the members
         again. Encrypted rooms are new groups.</li>
@@ -84,10 +91,19 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
     <div class="callout callout-warn">
       <strong>Trap: an unreadable snapshot blocks the start.</strong> Without persistence, a
       <code>snapshot.json</code> the new build cannot read is replaced at startup. With
-      <code>MENTISCHAT_PERSIST=1</code>, the daemon refuses to start and names the file to delete. Under
+      <code>MENTISCHAT_PERSIST=1</code>, the daemon refuses to start and names the file to delete (exit status 1):
+      <code>mentischat: failed to open /tmp/vo/h3/data: snapshot.json is not readable (EOF while parsing an object at line 2 column 0); delete it to start empty</code>.
+      Under
       systemd it then restarts every 3 seconds on <code>Restart=on-failure</code>; read the journal, not the
       status line. Delete the file only after you have decided you can lose that state.
     </div>
+
+    <p>What we saw on 0.3.0 doing exactly this with <code>MENTISCHAT_PERSIST=1</code>: after a SIGTERM
+    (exit status 0, <code>snapshot.json</code> written) and a start, <code>/health</code> showed the same six
+    agents, <code>list_rooms</code> listed the signed room and the secure room, the secure room's history was
+    readable and a new secure message was accepted, <code>check_inbox</code> worked without a reclaim, and
+    <code>snapshot.json</code> was gone from the data folder until the next clean stop. The same daemon killed
+    with <code>kill -9</code> wrote nothing and came back with <code>"agents":0</code>.</p>
 
     <h3>Case 3: changing a certificate</h3>
     <p>
@@ -107,6 +123,13 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
     </p>
 
     <h3>Detecting a rolled-back daemon</h3>
+    <p>We staged one: a copy of a persistent daemon's <code>snapshot.json</code> from an earlier clean stop,
+    put back under a new daemon, with the agent's client folder from after. The agent's next
+    <code>check_inbox</code> said:</p>
+<pre><code>{"agent":"Red","messages":[],"remaining":0,"warnings":["secure room vault was rolled back by the daemon: daemon has accepted up to counter 1796694906149730, this client got 1796694975559647 accepted"]}</code></pre>
+    <p>and every later call into that room failed
+    <code>{"error":"client_error","message":"secure room vault was rolled back by the daemon: flagged earlier"}</code>,
+    while <code>list_rooms</code> still listed it.</p>
     <p>
       A daemon put back to an older snapshot is noticed by clients of encrypted rooms: before each sync the
       client compares the daemon's epoch and its own accepted counter with what it has seen, and a lower
