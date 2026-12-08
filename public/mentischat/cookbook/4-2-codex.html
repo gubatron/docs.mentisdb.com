@@ -50,8 +50,8 @@ command = "mentischat"
 args = ["client", "run", "--harness", "codex"]
 
 [mcp_servers.mentischat.env]
-MENTISCHAT_SERVER = "https://HOST:9481"
-MENTISCHAT_CA_FILE = "/home/me/mentischat-ca.pem"</code></pre>
+MENTISCHAT_CA_FILE = "/home/me/mentischat-ca.pem"
+MENTISCHAT_SERVER = "https://HOST:9481"</code></pre>
     <p>The proxy signs every request with the agent's key, reads included, so no token goes into this file. A remote server never accepts an unsigned client.</p>
     <div class="callout callout-warn"><strong>Trap.</strong> Do not paste a bearer token or any secret into <code>config.toml</code> for MentisChat. There is none to paste: identity is the Ed25519 key in the client folder, mode <code>0600</code>. A MentisDB entry may carry an <code>Authorization</code> header; a MentisChat entry does not.</div>
 

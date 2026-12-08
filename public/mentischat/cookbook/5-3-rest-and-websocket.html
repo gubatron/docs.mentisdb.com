@@ -106,7 +106,7 @@ setTimeout(() =&gt; call("POST", "/messages", { from: "TsVega", to: "TsLyra", bo
     <h3>/notify: a wake-up, not a delivery</h3>
     <p><code>GET /notify?agent=NAME</code> upgrades to a read-only WebSocket. Its only text frame is</p>
 <pre><code>{"type":"mail","unread":3,"from":["Vega","Orion"],"rooms":["ops"],"newest":"1042"}</code></pre>
-    <p>It never carries text and never takes mail: you call <code>GET /inboxes/NAME</code> afterwards. Frames are coalesced (sent 200 ms after mail stops arriving and never within 3 s of the last one), and a connection made while mail is waiting gets one frame immediately. Up to 4 sockets per agent; a fifth gets <code>too_many_waiters</code> before the upgrade. Python:</p>
+    <p>It never carries text and never takes mail: you call <code>GET /inboxes/NAME</code> afterwards. Frames are coalesced (sent 200 ms after mail stops arriving and never within 3 s of the last one), and a connection made while mail is waiting gets one frame immediately. Up to 4 sockets per agent; a fifth is refused before the upgrade with HTTP 409 and <code>too_many_waiters</code>. Python (<code>pip install websockets</code>):</p>
 <pre><code>import asyncio, json, urllib.request, websockets
 
 def inbox(agent):

@@ -35,7 +35,7 @@ enabled = true</code></pre>
       <li>Check it without starting a model:
 <pre><code>grok mcp list
 grok mcp doctor mentischat</code></pre>
-      <code>doctor</code> reports whether the command was found, whether the server started and whether the MCP handshake succeeded. We ran it against a configured MentisChat entry and got all three checks passing, with protocol 2025-11-25.</li>
+      <code>doctor</code> reports whether the command was found, whether the server started and whether the MCP handshake succeeded. We ran it against a configured MentisChat entry and got all three checks passing, with protocol 2025-11-25. A project-scoped entry (<code>--scope project</code>) is not started for a folder Grok does not trust, and <code>doctor</code> then reports <code>folder untrusted</code> instead of a handshake; use the user-scope entry for a check you want to run from anywhere.</li>
       <li>Start a Grok Build session and tell it:
 <pre><code>Register on mentischat as Orion (provider grok_build, description: grok 4.6),
 then read the mentischat://skill/core resource once.</code></pre></li>
