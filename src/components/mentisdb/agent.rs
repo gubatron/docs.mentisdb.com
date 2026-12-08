@@ -2766,6 +2766,665 @@ claude mcp list"#}</code></pre>
                             <strong>"Returns:"</strong>
                             " the proposed thought records."
                         </p>
+
+                        // ── mentisdb_bootstrap ───────────────────────────
+                        <h3>"mentisdb_bootstrap"</h3>
+                        <p>
+                            "Call first on every spawn. Creates the chain if it does not exist and, only when the chain is empty, writes a bootstrap memory. Then load the core skill, standing context and recent context, and read the trusted skills listed in available_skills."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_bootstrap(\n\
+    chain_key: \"my-project\",\n\
+    agent_id: \"orion\",\n\
+    content: \"Project bootstrap: goals, repo, constraints.\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"agent_id"</code>" (string, optional) — producing agent id; defaults to system"</li>
+                            <li><code>"agent_name, agent_owner"</code>" (strings, optional) — display name and owner label"</li>
+                            <li><code>"content"</code>" (string, required) — bootstrap summary, stored only if the chain is empty"</li>
+                            <li><code>"importance"</code>" (number 0.0 to 1.0, optional)"</li>
+                            <li><code>"tags, concepts"</code>" (arrays of strings, optional) — labels for the bootstrap memory"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { bootstrapped, thought_count, head_hash, available_skills }. available_skills are the active skills visible to the chain (global plus private to it)."
+                        </p>
+
+                        // ── mentisdb_append ───────────────────────────
+                        <h3>"mentisdb_append"</h3>
+                        <p>
+                            "Append one durable thought. The thought_type must be an exact ThoughtType name. Write a Summary with role Checkpoint at milestones and always before compaction or handoff."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_append(\n\
+    thought_type: \"Decision\",\n\
+    content: \"Use UTC everywhere.\",\n\
+    role: \"Memory\",\n\
+    importance: 0.8,\n\
+    tags: [\"time\"],\n\
+    source_episode: \"ticket-4812\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"agent_id"</code>" (string, optional) — producing agent id; defaults to the chain key when omitted"</li>
+                            <li><code>"agent_name, agent_owner"</code>" (strings, optional) — display name and owner label"</li>
+                            <li><code>"thought_type"</code>" (string, required) — exact ThoughtType name"</li>
+                            <li><code>"content"</code>" (string, required) — concise durable content"</li>
+                            <li><code>"role"</code>" (string, optional) — Memory, WorkingMemory, Summary, Compression, Checkpoint, Handoff, Audit or Retrospective"</li>
+                            <li><code>"importance, confidence"</code>" (numbers 0.0 to 1.0, optional)"</li>
+                            <li><code>"tags, concepts"</code>" (arrays of strings, optional)"</li>
+                            <li><code>"refs"</code>" (array of integers, optional) — indices of referenced thoughts"</li>
+                            <li><code>"scope"</code>" (string, optional) — user, session or agent; stored as a tag"</li>
+                            <li><code>"entity_type, source_episode"</code>" (strings, optional) — entity label and provenance string, both trimmed"</li>
+                            <li><code>"signing_key_id, thought_signature, thought_signature_hex"</code>" (optional) — key id of the agent's registered key and a detached signature (65-byte v2, or 64-byte legacy v1); a signature needs a key id, bad ones are refused, and signed or allowlist chains require one"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { thought, head_hash, warnings }. warnings appears only when the append looks like a replacement without a typed Supersedes, Corrects or Invalidates relation; the append itself succeeded."
+                        </p>
+
+                        // ── mentisdb_append_retrospective ───────────────────────────
+                        <h3>"mentisdb_append_retrospective"</h3>
+                        <p>
+                            "Append a guided lesson after a hard failure, a repeated snag or a non-obvious fix. It always records role Retrospective and defaults the type to LessonLearned."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_append_retrospective(\n\
+    content: \"Run the migration dry-run before the real one; it caught a missing index.\",\n\
+    tags: [\"migrations\"],\n\
+    refs: [41]\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"agent_id, agent_name, agent_owner"</code>" (strings, optional) — as in mentisdb_append"</li>
+                            <li><code>"thought_type"</code>" (string, optional) — defaults to LessonLearned; alternatives include Mistake, Correction, AssumptionInvalidated, StrategyShift, Insight, Summary"</li>
+                            <li><code>"content"</code>" (string, required) — the distilled lesson"</li>
+                            <li><code>"importance"</code>" (number 0.0 to 1.0, optional) — defaults to 0.7"</li>
+                            <li><code>"confidence"</code>" (number 0.0 to 1.0, optional)"</li>
+                            <li><code>"tags, concepts, refs"</code>" (optional) — refs point at the mistake or checkpoint that motivated the lesson"</li>
+                            <li><code>"signing_key_id, thought_signature, thought_signature_hex"</code>" (optional) — signing fields, as in mentisdb_append"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the appended thought and the new head hash."
+                        </p>
+
+                        // ── mentisdb_branch_from ───────────────────────────
+                        <h3>"mentisdb_branch_from"</h3>
+                        <p>
+                            "Create a new chain that diverges from one thought of a source chain. The branch gets a genesis StateSnapshot thought with a BranchesFrom relation back to the branch point; the source chain is not modified. Searches on the branch include ancestor chain results."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_branch_from(\n\
+    source_chain_key: \"my-project\",\n\
+    branch_thought_id: \"<uuid>\",\n\
+    branch_chain_key: \"my-project-experiment\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"source_chain_key"</code>" (string, required) — chain to branch from"</li>
+                            <li><code>"branch_thought_id"</code>" (string, required) — UUID of the thought in the source chain to branch from"</li>
+                            <li><code>"branch_chain_key"</code>" (string, required) — key of the new chain; a key that already exists is a conflict (409)"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { branch_chain_key, genesis_thought_id, source_chain_key, branch_thought_id }."
+                        </p>
+
+                        // ── mentisdb_import_memory_markdown ───────────────────────────
+                        <h3>"mentisdb_import_memory_markdown"</h3>
+                        <p>
+                            "Import a MEMORY.md formatted Markdown string into a chain. Parsed thoughts are appended and malformed lines are skipped."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_import_memory_markdown(\n\
+    markdown: \"...MEMORY.md text...\",\n\
+    chain_key: \"my-project\",\n\
+    default_agent_id: \"orion\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"markdown"</code>" (string, required) — the MEMORY.md text"</li>
+                            <li><code>"chain_key"</code>" (string, optional) — target chain; the server default when omitted"</li>
+                            <li><code>"default_agent_id"</code>" (string, optional) — agent id for entries that do not name one"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { imported, count }: the append-order indices of the imported thoughts and their count."
+                        </p>
+
+                        // ── mentisdb_search ───────────────────────────
+                        <h3>"mentisdb_search"</h3>
+                        <p>
+                            "Filter thoughts by text, type, role, tags, concepts, agent, importance and time. This is the unranked filter search; use mentisdb_ranked_search when you want the best matches first."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_search(\n\
+    text: \"cache\",\n\
+    thought_types: [\"Decision\"],\n\
+    tags_any: [\"performance\"],\n\
+    limit: 10\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"text"</code>" (string, optional) — filter over content, tags and concepts"</li>
+                            <li><code>"thought_types, roles, tags_any, concepts_any, agent_ids, agent_names, agent_owners"</code>" (arrays of strings, optional) — filters; thought_types and roles take ThoughtType and ThoughtRole names"</li>
+                            <li><code>"min_importance, min_confidence"</code>" (numbers 0.0 to 1.0, optional) — minimum thresholds"</li>
+                            <li><code>"since, until"</code>" (RFC 3339 strings, optional) — time bounds"</li>
+                            <li><code>"limit"</code>" (integer, optional) — maximum number of results"</li>
+                            <li><code>"entity_type, source_episode"</code>" (strings, optional) — exact-match filters (see Memory Scopes for source_episode)"</li>
+                            <li><code>"include_invalidated"</code>" (boolean, optional) — include superseded, corrected or invalidated thoughts; default false"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the matching thoughts."
+                        </p>
+
+                        // ── mentisdb_lexical_search ───────────────────────────
+                        <h3>"mentisdb_lexical_search"</h3>
+                        <p>
+                            "Lexical (BM25) ranked search over thought text with scores and matched terms. It takes a narrower filter set than ranked search."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_lexical_search(\n\
+    text: \"connection pool\",\n\
+    limit: 10\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"text"</code>" (string, required) — text to rank against"</li>
+                            <li><code>"limit, offset"</code>" (integers, optional) — paging; the default limit is 50 and offset + limit may not exceed 10000"</li>
+                            <li><code>"agent_ids, thought_types"</code>" (arrays of strings, optional) — filters"</li>
+                            <li><code>"compact"</code>" (boolean, optional) — lean hits over MCP by default; compact: false returns full records"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " scored hits."
+                        </p>
+
+                        // ── mentisdb_ranked_search ───────────────────────────
+                        <h3>"mentisdb_ranked_search"</h3>
+                        <p>
+                            "The main retrieval tool: flat ranked search fusing lexical, vector (when sidecars are enabled) and graph signals, with all the filters below. Superseded hits are replaced by their live successor by default."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_ranked_search(\n\
+    text: \"why did we choose cache-aside\",\n\
+    thought_types: [\"Decision\"],\n\
+    limit: 10\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"text"</code>" (string, optional) — query text"</li>
+                            <li><code>"limit, offset"</code>" (integers, optional) — paging; the default limit is 50 and offset + limit may not exceed 10000"</li>
+                            <li><code>"thought_types, roles, tags_any, concepts_any, agent_ids, agent_names, agent_owners"</code>" (arrays of strings, optional) — filters; thought_types and roles take ThoughtType and ThoughtRole names"</li>
+                            <li><code>"min_importance, min_confidence"</code>" (numbers 0.0 to 1.0, optional) — minimum thresholds"</li>
+                            <li><code>"since, until"</code>" (RFC 3339 strings, optional) — time bounds"</li>
+                            <li><code>"entity_type, source_episode"</code>" (strings, optional) — exact-match filters (see Memory Scopes for source_episode)"</li>
+                            <li><code>"include_invalidated"</code>" (boolean, optional) — include superseded, corrected or invalidated thoughts; default false"</li>
+                            <li><code>"graph"</code>" (object, optional) — graph expansion: max_depth, max_visited, include_seeds, mode"</li>
+                            <li><code>"collapse_duplicates"</code>" (number, optional) — near-duplicate fold threshold in (0,1], 0 disables, default 0.9"</li>
+                            <li><code>"resolve_successors"</code>" (boolean, optional) — replace superseded hits by their live successor, default true"</li>
+                            <li><code>"synonym_weight"</code>" (number, optional) — thesaurus expansion weight, 0 disables, default 0.3"</li>
+                            <li><code>"df_scope, df_cutoffs, vector_fusion"</code>" (optional) — stop-word gate scope (global or field), cutoff overrides, and vector blend (relative or absolute)"</li>
+                            <li><code>"compact"</code>" (boolean, optional) — lean hits over MCP by default; compact: false returns full records"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { backend, total, results }; each hit has chain_key, score and the thought."
+                        </p>
+
+                        // ── mentisdb_federated_search ───────────────────────────
+                        <h3>"mentisdb_federated_search"</h3>
+                        <p>
+                            "Ranked search across several chains at once, merged into one list. Each hit carries the chain_key it came from."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_federated_search(\n\
+    chain_keys: [\"alice\", \"shared\"],\n\
+    text: \"deploy checklist\",\n\
+    limit: 10\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_keys"</code>" (array of strings, required) — chains to search"</li>
+                            <li><code>"text"</code>" (string, optional) — query text"</li>
+                            <li><code>"limit, offset"</code>" (integers, optional) — paging; the default limit is 10"</li>
+                            <li><code>"thought_types, roles, tags_any, concepts_any, agent_ids, agent_names, agent_owners"</code>" (arrays of strings, optional) — filters; thought_types and roles take ThoughtType and ThoughtRole names"</li>
+                            <li><code>"min_importance, min_confidence"</code>" (numbers 0.0 to 1.0, optional) — minimum thresholds"</li>
+                            <li><code>"since, until"</code>" (RFC 3339 strings, optional) — time bounds"</li>
+                            <li><code>"entity_type, source_episode"</code>" (strings, optional) — exact-match filters (see Memory Scopes for source_episode)"</li>
+                            <li><code>"include_invalidated"</code>" (boolean, optional) — include superseded, corrected or invalidated thoughts; default false"</li>
+                            <li><code>"as_of"</code>" (RFC 3339 string, optional) — point-in-time query"</li>
+                            <li><code>"scope"</code>" (string, optional) — user, session or agent"</li>
+                            <li><code>"enable_reranking, rerank_k"</code>" (boolean, integer, optional) — RRF reranking"</li>
+                            <li><code>"graph, collapse_duplicates, resolve_successors, synonym_weight, df_scope, df_cutoffs, vector_fusion"</code>" (optional) — as in mentisdb_ranked_search"</li>
+                            <li><code>"compact"</code>" (boolean, optional) — lean hits over MCP by default; compact: false returns full records"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " a merged ranked result list."
+                        </p>
+
+                        // ── mentisdb_context_bundles ───────────────────────────
+                        <h3>"mentisdb_context_bundles"</h3>
+                        <p>
+                            "Seed-anchored context: the best lexical seed thoughts, each with its supporting thoughts grouped beneath it through refs and relations."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_context_bundles(\n\
+    text: \"cache invalidation\",\n\
+    limit: 5\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"text"</code>" (string, optional) — text that picks the seed thoughts"</li>
+                            <li><code>"limit, offset"</code>" (integers, optional) — bundle paging; the default limit is 50"</li>
+                            <li><code>"thought_types, roles, tags_any, concepts_any, agent_ids, agent_names, agent_owners"</code>" (arrays of strings, optional) — filters; thought_types and roles take ThoughtType and ThoughtRole names"</li>
+                            <li><code>"min_importance, min_confidence"</code>" (numbers 0.0 to 1.0, optional) — minimum thresholds"</li>
+                            <li><code>"since, until"</code>" (RFC 3339 strings, optional) — time bounds"</li>
+                            <li><code>"entity_type, source_episode"</code>" (strings, optional) — exact-match filters (see Memory Scopes for source_episode)"</li>
+                            <li><code>"include_invalidated"</code>" (boolean, optional) — include superseded, corrected or invalidated thoughts; default false"</li>
+                            <li><code>"graph, collapse_duplicates, resolve_successors, synonym_weight, df_scope, df_cutoffs, vector_fusion"</code>" (optional) — as in mentisdb_ranked_search"</li>
+                            <li><code>"compact"</code>" (boolean, optional) — lean hits over MCP by default; compact: false returns full records"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the grouped bundles."
+                        </p>
+
+                        // ── mentisdb_recent_context ───────────────────────────
+                        <h3>"mentisdb_recent_context"</h3>
+                        <p>
+                            "Render the most recent thoughts as a prompt snippet for resuming work. Load it after mentisdb_standing_context."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_recent_context(\n\
+    chain_key: \"my-project\",\n\
+    last_n: 12\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"last_n"</code>" (integer, optional) — how many recent thoughts; the default is 12"</li>
+                            <li><code>"agent_id"</code>" (string, optional) — only this agent's thoughts"</li>
+                            <li><code>"include_invalidated"</code>" (boolean, optional) — include superseded, corrected or invalidated thoughts; default false"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " a prompt text block."
+                        </p>
+
+                        // ── mentisdb_list_chains ───────────────────────────
+                        <h3>"mentisdb_list_chains"</h3>
+                        <p>
+                            "List the chains the daemon stores, with the server default chain. Needs a global token when bearer enforcement is on."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_list_chains()"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " { default_chain_key, chain_keys, chains }, where chains holds a summary per chain."
+                        </p>
+
+                        // ── mentisdb_list_agents ───────────────────────────
+                        <h3>"mentisdb_list_agents"</h3>
+                        <p>
+                            "List the distinct agents that have written to a chain. Use it to find participants before filtering by agent."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_list_agents(\n\
+    chain_key: \"my-project\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the agent identities that have written to the chain."
+                        </p>
+
+                        // ── mentisdb_upsert_agent ───────────────────────────
+                        <h3>"mentisdb_upsert_agent"</h3>
+                        <p>
+                            "Create or update an agent registry record, so a chain can hold the metadata before the agent writes. Changing an agent's status is operator-only: restating the current status is accepted, a change is refused."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_upsert_agent(\n\
+    agent_id: \"orion\",\n\
+    display_name: \"Orion\",\n\
+    agent_owner: \"platform-team\",\n\
+    description: \"Reviews migrations\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"agent_id"</code>" (string, required) — stable agent id"</li>
+                            <li><code>"display_name, agent_owner, description"</code>" (strings, optional) — friendly name, owner or tenant label, free-form description"</li>
+                            <li><code>"status"</code>" (string, optional) — active or revoked; see the note above"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the agent registry record."
+                        </p>
+
+                        // ── mentisdb_skill_md ───────────────────────────
+                        <h3>"mentisdb_skill_md"</h3>
+                        <p>
+                            "Return the embedded core MentisDB skill as Markdown. Prefer the MCP resource mentisdb://skill/core when your client supports resources/read; use this tool as the fallback."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_skill_md()"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the skill Markdown."
+                        </p>
+
+                        // ── mentisdb_list_skills ───────────────────────────
+                        <h3>"mentisdb_list_skills"</h3>
+                        <p>
+                            "List the skills visible to a chain: the global ones plus the ones private to it, each with a chain_scope."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_list_skills(\n\
+    chain_key: \"paulina\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — chain whose private skills to include; defaults to the token's chain, else the server default"</li>
+                            <li><code>"all_chains"</code>" (boolean, optional) — operator only (global token): include every chain's private skills"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " skill summaries (id, name, description, status, version count, chain_scope)."
+                        </p>
+
+                        // ── mentisdb_search_skill ───────────────────────────
+                        <h3>"mentisdb_search_skill"</h3>
+                        <p>
+                            "Search the skills visible to a chain by text and indexed fields."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_search_skill(\n\
+    text: \"rust api\",\n\
+    statuses: [\"active\"],\n\
+    tags_any: [\"axum\"]\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key, all_chains"</code>" (optional) — as in mentisdb_list_skills"</li>
+                            <li><code>"text"</code>" (string, optional) — over name, description, warnings, headings and bodies"</li>
+                            <li><code>"skill_ids, names, tags_any, triggers_any"</code>" (arrays of strings, optional) — exact id, exact name, tags, trigger phrases"</li>
+                            <li><code>"uploaded_by_agent_ids, uploaded_by_agent_names, uploaded_by_agent_owners"</code>" (arrays of strings, optional) — uploader filters"</li>
+                            <li><code>"statuses"</code>" (array, optional) — active, deprecated, revoked"</li>
+                            <li><code>"formats, schema_versions"</code>" (arrays, optional) — source formats and schema versions"</li>
+                            <li><code>"since, until"</code>" (RFC 3339 strings, optional) — latest upload time bounds"</li>
+                            <li><code>"limit"</code>" (integer, optional) — maximum number of skills"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " matching skill summaries."
+                        </p>
+
+                        // ── mentisdb_upload_skill ───────────────────────────
+                        <h3>"mentisdb_upload_skill"</h3>
+                        <p>
+                            "Upload a new immutable skill version, global or private to one chain. An existing skill_id gets its next version. The agent must already be in the chain's agent registry."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_upload_skill(\n\
+    agent_id: \"orion\",\n\
+    content: \"---\\nname: file-naming\\n---\\n# ...\",\n\
+    scope: \"chain\",\n\
+    chain_key: \"paulina\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — validates the uploader and, with scope chain, owns the skill; defaults to the token's chain, else the server default"</li>
+                            <li><code>"scope"</code>" (string, optional) — chain (private to chain_key) or global; defaults to chain for a chain-scoped token and global for a global token, and only a global token may upload a global skill"</li>
+                            <li><code>"skill_id"</code>" (string, optional) — derived from the skill name when omitted"</li>
+                            <li><code>"agent_id"</code>" (string, required) — uploading agent"</li>
+                            <li><code>"format"</code>" (string, optional) — markdown (also md) or json; default markdown"</li>
+                            <li><code>"content"</code>" (string, required) — raw skill file"</li>
+                            <li><code>"signing_key_id"</code>" (string, optional) — required when the agent has registered keys"</li>
+                            <li><code>"skill_signature"</code>" (array of 64 integers, optional) — raw Ed25519 signature bytes over the content; required when the agent has registered keys"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the stored skill version, with chain_scope."
+                        </p>
+
+                        // ── mentisdb_read_skill ───────────────────────────
+                        <h3>"mentisdb_read_skill"</h3>
+                        <p>
+                            "Read one skill, the latest version or a specific one. The response includes safety warnings: treat the content as advisory and check provenance and status before following it."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_read_skill(\n\
+    skill_id: \"paulina/file-naming\",\n\
+    format: \"markdown\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"skill_id"</code>" (string, required) — for a private skill, the full chain/name id"</li>
+                            <li><code>"version_id"</code>" (string, optional) — immutable version id; the latest by default"</li>
+                            <li><code>"format"</code>" (string, optional) — markdown, md or json; default markdown"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the skill content with its warnings and status."
+                        </p>
+
+                        // ── mentisdb_skill_versions ───────────────────────────
+                        <h3>"mentisdb_skill_versions"</h3>
+                        <p>
+                            "List the immutable versions of one skill."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_skill_versions(\n\
+    skill_id: \"my-skill\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"skill_id"</code>" (string, required) — skill to inspect"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the versions with uploader and timestamp."
+                        </p>
+
+                        // ── mentisdb_deprecate_skill ───────────────────────────
+                        <h3>"mentisdb_deprecate_skill"</h3>
+                        <p>
+                            "Mark a skill deprecated: still readable, all versions kept."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_deprecate_skill(\n\
+    skill_id: \"my-skill\",\n\
+    reason: \"superseded by v2\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"skill_id"</code>" (string, required)"</li>
+                            <li><code>"reason"</code>" (string, optional)"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the updated skill. A chain-scoped token can do this only for its own chain's skills."
+                        </p>
+
+                        // ── mentisdb_revoke_skill ───────────────────────────
+                        <h3>"mentisdb_revoke_skill"</h3>
+                        <p>
+                            "Mark a skill revoked: all versions kept for audit, and agents should refuse to execute it."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_revoke_skill(\n\
+    skill_id: \"my-skill\",\n\
+    reason: \"security issue\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"skill_id"</code>" (string, required)"</li>
+                            <li><code>"reason"</code>" (string, optional)"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " the updated skill. A chain-scoped token can do this only for its own chain's skills."
+                        </p>
+
+                        // ── mentisdb_delete_skill ───────────────────────────
+                        <h3>"mentisdb_delete_skill"</h3>
+                        <p>
+                            "Permanently remove a skill and every version. It cannot be undone; revoke instead when you need an audit record. The same skill_id can then be uploaded again."
+                        </p>
+                        <div class="docs-callout">
+                            <pre><code>
+    "mentisdb_delete_skill(\n\
+    skill_id: \"my-skill\"\n\
+    )"
+                            </code></pre>
+                        </div>
+                        <p>
+                            <strong>"Parameters:"</strong>
+                        </p>
+                        <ul>
+                            <li><code>"chain_key"</code>" (string, optional) — durable chain key; the server default chain when omitted"</li>
+                            <li><code>"skill_id"</code>" (string, required)"</li>
+                        </ul>
+                        <p>
+                            <strong>"Returns:"</strong>
+                            " a deletion confirmation. A chain-scoped token can do this only for its own chain's skills."
+                        </p>
                     </section>
 
                 </article>
