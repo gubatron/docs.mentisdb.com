@@ -1,9 +1,11 @@
-pub mod agent_docs;
-pub mod developer_docs;
 pub mod footer;
 pub mod home;
+pub mod layout;
+pub mod mentischat;
+pub mod mentisdb;
 pub mod navbar;
-pub mod user_docs;
+pub mod product;
+pub mod product_home;
 
 pub use footer::DocsFooter;
 pub use home::DocsHome;
