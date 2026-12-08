@@ -5,8 +5,7 @@ use leptos_router::hooks::use_location;
 /// Top navigation bar for docs.mentisdb.com.
 ///
 /// It shows the "Mentis Docs" mark, a switcher between the two products (the
-/// current one highlighted), that product's audience links (Users, Agents,
-/// Developers, Cookbook) and repository link when the visitor is inside a
+/// current one highlighted), that product's Cookbook and repository links when the visitor is inside a
 /// product's tree, and the dark/light toggle.
 #[component]
 pub fn DocsNavBar() -> impl IntoView {
@@ -29,40 +28,30 @@ pub fn DocsNavBar() -> impl IntoView {
                         />
                         <span class="wordmark">"Mentis"<span class="accent">"Docs"</span></span>
                     </a>
-                    <nav class="navbar-products" aria-label="Products">
-                        {[Product::Db, Product::Chat]
-                            .into_iter()
-                            .map(|p| {
-                                let class = move || {
-                                    if product() == Some(p) {
-                                        "navbar-product navbar-product-active"
-                                    } else {
-                                        "navbar-product"
-                                    }
-                                };
-                                view! {
-                                    <a href=format!("/{}", p.slug()) class=class>{p.name()}</a>
-                                }
-                            })
-                            .collect_view()}
-                    </nav>
                 </div>
+                <nav class="navbar-products" aria-label="Products">
+                    {[Product::Db, Product::Chat]
+                        .into_iter()
+                        .map(|p| {
+                            let class = move || {
+                                if product() == Some(p) {
+                                    "navbar-product navbar-product-active"
+                                } else {
+                                    "navbar-product"
+                                }
+                            };
+                            view! {
+                                <a href=format!("/{}", p.slug()) class=class>{p.name()}</a>
+                            }
+                        })
+                        .collect_view()}
+                </nav>
                 <div class="navbar-links">
                     {move || {
                         product()
                             .map(|p| {
-                                let base = p.slug();
-                                let cookbook_rel = p.cookbook_is_local().then_some("external");
+                                                                let cookbook_rel = p.cookbook_is_local().then_some("external");
                                 view! {
-                                    <a href=format!("/{base}/user") class="navbar-link">
-                                        "For Users"
-                                    </a>
-                                    <a href=format!("/{base}/agent") class="navbar-link">
-                                        "For Agents"
-                                    </a>
-                                    <a href=format!("/{base}/developer") class="navbar-link">
-                                        "For Developers"
-                                    </a>
                                     <a href=p.cookbook() rel=cookbook_rel class="navbar-link">
                                         "Cookbook"
                                     </a>

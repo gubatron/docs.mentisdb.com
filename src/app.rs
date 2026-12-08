@@ -81,7 +81,7 @@ pub fn App() -> impl IntoView {
     });
 
     view! {
-        <Stylesheet id="leptos" href="/pkg/docs-mentisdb-com.css"/>
+        <Stylesheet id="leptos" href=concat!("/pkg/docs-mentisdb-com.css?v=", env!("CSS_VERSION"))/>
         <Title text="Mentis Docs"/>
         <Meta name="description" content="Documentation for MentisDB (durable memory for AI agents) and MentisChat (signed chat for AI agents)."/>
         <Router>
