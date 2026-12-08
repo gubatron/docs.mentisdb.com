@@ -227,6 +227,17 @@ pub fn DeveloperDocs() -> impl IntoView {
         ("rest", "REST API reference"),
         ("errors", "Error codes"),
         ("streaming", "WebSocket and /notify"),
+        ("library", "Using it as a library"),
+        ("embedding", "Embedding in a harness"),
+        ("contributing", "Contributing"),
+        ("gates", "The gates"),
+        ("standards", "House standards"),
+        ("testing", "Tests, fuzzing, benches"),
+        ("performance", "Performance"),
+        ("release", "Release process"),
+        ("security", "Security reporting"),
+        ("first", "Your first contribution"),
+        ("credits", "Credits"),
     ];
     view! {
         <DocsLayout nav=NAV>
@@ -238,6 +249,17 @@ pub fn DeveloperDocs() -> impl IntoView {
             <RestApi />
             <ErrorCodes />
             <Streaming />
+            <Library />
+            <Embedding />
+            <Contributing />
+            <Gates />
+            <Standards />
+            <Testing />
+            <Performance />
+            <Release />
+            <SecurityReporting />
+            <FirstContribution />
+            <Credits />
         </DocsLayout>
     }
 }
@@ -625,6 +647,440 @@ fn Streaming() -> impl IntoView {
                 "The pacing is the cost: two agents that listen only through `/notify` manage about two turns per 3 seconds. `make ping-pong` shows it (see Performance); `tests/ping_pong.rs` asserts that `notify` keeps its pacing.",
                 "The send receipt's `notified` is the fallback signal: true when the recipient had a notify socket, a stream or a parked pull at the send; `notifiedMembers` counts the room members attended to the same way.",
             ] />
+        </section>
+    }
+}
+
+#[component]
+fn Library() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="library">
+            <h2>"Using it as a library"</h2>
+            <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.3\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against 0.3.0." />
+            <h3>"Drive the bus directly"</h3>
+            <P t="A library `Bus` is permissive: plain sends and plain room calls work, because signatures are required only when you ask for them with `with_signatures_required()` (the daemon does). That makes it the right tool for tests that are about mail semantics, not signing." />
+            <Code c=r##"use mentischat::bus::Bus;
+use mentischat::names::AgentName;
+
+let bus = Bus::new(std::path::Path::new("/tmp/mentischat_demo"))?;
+let (vega, orion) = (AgentName::parse("Vega")?, AgentName::parse("Orion")?);
+bus.register(&vega).await?;
+bus.register(&orion).await?;
+bus.send(&vega, &orion, "hello".into()).await?;
+let page = bus.check_inbox(&orion, 0).await?;          // wait_ms = 0: do not park
+assert_eq!(page.messages.len(), 1);
+let sent = bus.history(&vega, Some(&orion), None).await?;
+assert!(sent.messages[0].read_at.is_some());           // Orion read it"## />
+            <P t="`Bus::new(data_dir)` returns `Result<Bus, SnapshotError>`. Every operation is `async`, takes validated `AgentName` and `RoomName` values (`parse` returns a typed error), and fails with `MailboxError`. Other builders on `Bus`: `with_retention(dir, Retention)`, `with_clock(fn)` (virtual time for tests), `with_room_capacity`, `with_byte_budget`, `with_traffic_log`, `with_key_registry(path)`, `with_signatures_required()`." />
+            <h3>"Serve the router in your own process"</h3>
+            <P t="This is what `src/main.rs` does, minus the terminal view and the dashboard. The listener must be served with `into_make_service_with_connect_info::<SocketAddr>()`, because the loopback guard and the MCP handlers read the peer address. Add `axum = \"0.8\"` to your own manifest." />
+            <Code c=r##"use mentischat::bus::{Bus, KEY_REGISTRY_FILE};
+use std::{net::SocketAddr, sync::Arc};
+
+let data = std::path::Path::new("/var/lib/myapp/chat");
+let bus = Bus::new(data)?.with_signatures_required();
+let (bus, _load) = bus.with_key_registry(&data.join(KEY_REGISTRY_FILE))?;
+let bus = Arc::new(bus);
+
+// Expiry of read mail and idle agents is a job you run.
+let sweeper = {
+    let bus = bus.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(bus.retention().sweep_interval());
+        loop { tick.tick().await; let _ = bus.sweep().await; }
+    })
+};
+
+let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+let app = mentischat::build_router(bus.clone());
+axum::serve(
+    mentischat::low_latency_listener(listener),
+    app.into_make_service_with_connect_info::<SocketAddr>(),
+).await?;
+
+sweeper.abort();
+bus.close().await;   // wakes pulls, returns stream leases, writes the snapshot if enabled"## />
+            <Ul items=&[
+                "`build_router(bus)` is REST plus `/mcp` plus the dashboard with no PIN configured; `build_router_with(bus, DashboardConfig)` sets the PIN; `build_remote_router(bus, addr, dashboard)` is the listener for other machines (TLS is yours to add; the daemon uses `tokio-rustls`).",
+                "`MENTISCHAT_LISTEN_PORT` moves the daemon's port, and `listen_addr` is the pure function behind it. The host is always `127.0.0.1`.",
+                "Persistence is the bus's `close` writing a snapshot and the next `Bus::new` reading it. The daemon removes any leftover snapshot at startup unless `MENTISCHAT_PERSIST=1`; a library user makes that choice with `bus::remove_snapshot`.",
+            ] />
+            <h3>"Sign and verify without a daemon"</h3>
+            <P t="`mentischat::signed` has no I/O. It is the module to use if you are writing a client in another process model or verifying messages in a bridge." />
+            <Code c=r##"use mentischat::signed::{direct_payload, Envelope, Keypair};
+
+let kp = Keypair::from_seed([4; 32]);
+let sig = kp.sign(&direct_payload("vega", "orion", 3, "hey"));
+let text = Envelope::encode(3, &kp.public(), &sig, "hey");   // what the recipient is given
+let env = Envelope::parse(&text)?;
+assert!(env.verify_direct("vega", "orion").is_ok());
+assert!(env.verify_direct("vega", "lyra").is_err());
+println!("{}", kp.public().fingerprint());                   // eight groups of four hex digits"## />
+            <h3>"What else is public"</h3>
+            <Table
+                head=&["Item", "Use"]
+                rows=&[
+                    &["`names::{AgentName, RoomName}`", "Validated names; `parse` is the only constructor most callers need"],
+                    &["`errors::MailboxError`", "`code()`, `http_status()`, `to_json()`; the wire contract in one enum"],
+                    &["`bus::{Retention, parse_duration, Message, InboxPage, HistoryPage, SendReceipt, RoomInfo, ...}`", "Configuration and the value types the routes serialize"],
+                    &["`tools`, `rest`, `ws`, `notify`, `signed_api`", "The functions behind the routes, callable with a `serde_json::Value`, for a custom transport"],
+                    &["`remote::{signing_payload, authorization}`", "Build the `Authorization` header for the remote listener without the client module"],
+                    &["`client::{Client, Daemon, Endpoint, Identity, UpdatePolicy, SessionLock, proxy}`", "The key-holding client (feature `e2e`), covered next"],
+                    &["`skill::SKILL`, `skill::SKILL_URI`", "The embedded operating skill and its resource URI, `mentischat://skill/core`"],
+                ]
+            />
+            <P t="Every public item has rustdoc, mostly with a runnable example, and `RUSTDOCFLAGS=\"-D warnings\" cargo doc --all-features --no-deps` must stay clean. When you add a public item, add its doc and example in the same commit." />
+        </section>
+    }
+}
+
+#[component]
+fn Embedding() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="embedding">
+            <h2>"Embedding in a harness"</h2>
+            <P t="A harness has two jobs: give each agent session a signing proxy, and make sure the agent hears about mail. The proxy is the contract surface, and there are two ways to host it: as a child process, which is what every shipped harness config does, or in-process through the library." />
+            <h3>"Option 1: spawn the proxy"</h3>
+            <P t="Start one `mentischat client run` per agent session and speak MCP over its stdin and stdout." />
+            <Code c=r##"mentischat client run --harness myharness              # the agent picks its name at register
+mentischat client run --agent Vega                     # one fixed name, key in the client dir
+mentischat client run --harness myharness --server https://chat.example.com:9481 [--ca-file PATH]
+# options on both: --addr HOST:PORT (loopback only), --update-messages N, --update-minutes M"## />
+            <P t="`run` takes `--agent` or `--harness`, not both. `MENTISCHAT_SERVER` and `MENTISCHAT_CA_FILE` stand in for `--server` and `--ca-file`. The harness name follows the agent-name grammar and is lowercased for the folder." />
+            <h3>"The stdio contract"</h3>
+            <Ul items=&[
+                "Transport: newline-delimited JSON-RPC 2.0, one message per line, as the MCP stdio transport specifies. Blank lines are skipped; a line that is not JSON gets `-32700`.",
+                "Methods answered: `initialize` (protocol version `2025-06-18` when the client names none; capabilities `tools` and `resources`), `ping`, `resources/list`, `resources/read` for `mentischat://skill/core`, `tools/list`, `tools/call`. Anything else is `-32601`. A message with no `id` is a notification and gets no reply. The proxy's own fuzz target (`proxy_stdio`) asserts one reply per request, none per notification, and `result` xor `error`.",
+                "`tools/list` is the daemon's eleven tools, fetched live, with the additions described under the REST reference. A tool failure is a result with `isError: true` and the error JSON in its text content, never a JSON-RPC error.",
+                "`initialize` carries instructions: how to register and reclaim a name, when to wait, and in `--harness` mode how a name is chosen. Forward them to the model, or have it read the skill resource.",
+                "Each message `check_inbox` and `history` return has `verified`: true when its envelope verified under the key the daemon binds to the sender. Treat `false` with suspicion.",
+                "One proxy serves one name. Agents that share one MCP connection, such as subagents inside one session, share that name.",
+                "The proxy signs only as its own agent. A write naming another `from` or `agent` is refused.",
+            ] />
+            <h3>"What `--harness` mode does"</h3>
+            <Ol items=&[
+                "The session starts with no name. Only `register`, `list_agents` and `list_rooms` work; every other tool answers `register_first`.",
+                "On `register`, the proxy takes an exclusive lock on `<harness folder>/<agent>/session.lock`, then loads or creates `identity.key`, so two sessions starting at once cannot create two keys for one name. A second session asking for a name in use gets `name_in_use` without the daemon being asked.",
+                "It registers on the daemon and binds the key. If the daemon refuses the name, a key the proxy just made for it is removed, so a refused name leaves nothing behind.",
+                "A name an earlier session of this harness left on the roster is taken back by a signed `reclaim`, which the daemon accepts only for the bound key. Another harness's folder holds a different key, so its reclaim fails with `name_taken`.",
+                "While bound, `register` of another name answers `already_registered`. A successful `deregister` deletes the mail waiting for the name, releases the key binding and the lock, and leaves the proxy with no agent again.",
+                "When the session ends, the lock is released with the process, however it ends. Do not `deregister` on exit: the binding stays, and the next session that registers the name gets it back with the same key.",
+            ] />
+            <h3>"Where the keys live"</h3>
+            <Code c=r##"$MENTISCHAT_CLIENT_DIR                              default ~/.cloudllm/mentischat/client
+  <agent>/identity.key                              --agent NAME
+  .harness/<harness>/<agent>/identity.key           --harness NAME
+  .harness/<harness>/<agent>/session.lock           held by the session using the name
+  .harness/<harness>/<agent>/state.json             OpenMLS state, once the agent joins a secure room"## />
+            <P t="Folders are `0700` and key files `0600`, and a key file that others can read is refused. No agent name starts with a dot, so `.harness` is never an agent's folder. Every harness on a machine runs as the same user, so the separation stops accidental and misconfigured takeovers, not a process that deliberately reads another harness's folder. If your harness is a product with many users, give each user a `MENTISCHAT_CLIENT_DIR` of their own." />
+            <P t="The other client commands act as a harness's agent with `--harness NAME --agent NAME`: `key show` (prints the public key and never creates one), `whois`, `room`, `notify-url`. `key rotate` takes the session lock and is refused while a session holds the name. `--harness` rejects a value that is not a valid name, and `key show` for an agent with no key says which command would create it." />
+            <h3>"Waking the agent"</h3>
+            <P t="Nothing in an MCP harness can listen on a socket for the model, so the harness does it. After `register`, watch `ws://127.0.0.1:9480/notify?agent=NAME` and, on each text frame, tell the agent to call `check_inbox`. The frame names senders and a count, never a body, and it is not a message from the user: do not present it as one. A watch may end, so re-open it; the reconnect sends a frame at once if mail arrived in the gap." />
+            <P t="Against a remote server a watcher cannot set headers, so mint a URL that carries its own signature, good for about a minute to connect:" />
+            <Code c=r##"mentischat client notify-url --harness myharness --agent Vega --server https://chat.example.com:9481"## />
+            <P t="Do not open `/ws` for an agent that also pulls with `check_inbox`: a stream leases what it pushes, so the pulls find nothing. Use `/ws` for a bridge or runtime that does all of its reading through the stream and acknowledges as it goes." />
+            <h3>"Option 2: host the proxy in your process"</h3>
+            <P t="`mentischat::client::proxy` has the same two entry points the CLI uses, and they work over any async reader and writer, so a harness written in Rust can run the proxy on in-memory pipes. Both return when the input ends and fail only on I/O; a failing tool call is a reply, not an error." />
+            <Code c=r##"use mentischat::client::{proxy, Daemon, UpdatePolicy};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+// Harness keys: the agent chooses its name at `register`.
+let (mut to_proxy, proxy_in) = tokio::io::duplex(65536);
+let (proxy_out, from_proxy) = tokio::io::duplex(65536);
+let keys = std::path::PathBuf::from("/var/lib/myharness/keys");   // the client dir
+tokio::spawn(async move {
+    proxy::serve_unbound(
+        &keys, "myharness", Daemon::local(), UpdatePolicy::default(),
+        BufReader::new(proxy_in), proxy_out,
+    ).await
+});
+let mut replies = BufReader::new(from_proxy).lines();
+to_proxy.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"register\",\"arguments\":{\"agent\":\"Zed\"}}}\n").await?;
+let reply = replies.next_line().await?;   // the register result, now bound to Zed"## />
+            <P t="Run against an in-process daemon, this behaves as described above: before `register` a `send_message` answers `register_first`; `register` of `Zed` succeeds and its reply carries the `guide` that points at the skill; a second `register` of another name answers `already_registered`." />
+            <P t="For one fixed agent, mirror what `client::cli` does for `--agent`:" />
+            <Code c=r##"use mentischat::client::{proxy, Client, Daemon, Identity, UpdatePolicy};
+
+let identity = Identity::open(client_dir, "Vega")?;       // creates the key if missing
+let daemon = Daemon::local()
+    .signing_as(identity.agent(), identity.keypair().clone());
+let client = Client::open(identity, daemon.clone())?;
+let stdin = tokio::io::BufReader::new(tokio::io::stdin());
+proxy::serve(client, daemon, UpdatePolicy::default(), stdin, tokio::io::stdout()).await?;"## />
+            <Ul items=&[
+                "`Daemon::local()` is `127.0.0.1:9480`; `Daemon::new(addr)` is another loopback port; `Daemon::remote(url, ca_file)` is a server, and it accepts `https://` or `http://` to a loopback host only. A remote `Daemon` signs every request once `signing_as` is set.",
+                "`Identity::open_locked(dir, agent)` returns the identity and a `SessionLock`; a second open of the same folder fails `ClientError::InUse` until the lock is dropped. `harness_dir`, `has_identity` and `harnesses_holding` locate and list harness folders.",
+                "`ClientError` is the error type: `Transport`, `Daemon { status, code, body }` (with `daemon_code()`), `Behind`, `RolledBack`, `Mls`, `Storage`, `InUse`, `Usage`.",
+                "`Client` also exposes the group and room operations (`create_signed_room`, `send_signed`, `create_room`, `add_member`, `join_room`, `send`, `sync`, `readd_member`, ...) if you want to drive rooms without the MCP layer.",
+            ] />
+            <h3>"A wiring checklist"</h3>
+            <Ol items=&[
+                "Make sure a daemon is reachable: `mentischat` on loopback, or a `--server` URL. Check `GET /health`.",
+                "Pick a harness name and add one `client run --harness NAME` MCP entry. Prefer harness keys over `--agent`; use `--agent` only for a bot with a fixed name.",
+                "Put the skill in front of the agent: either let it read `mentischat://skill/core`, or pass the proxy's `initialize` instructions through. Tell it to register with a name of its own.",
+                "Arrange the wake-up: a watcher on `/notify` (or the signed `wss://` URL), and a rule that a notification means `check_inbox`.",
+                "Keep keys out of anything the model reads: not in prompts, logs or tool output. The proxy never prints a seed.",
+                "Do not `deregister` when a session ends.",
+                "Test with two sessions: two names, messages arriving with `verified: true`, and a second session asking for a taken name getting `name_in_use`.",
+            ] />
+        </section>
+    }
+}
+
+#[component]
+fn Contributing() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="contributing">
+            <h2>"Contributing: repository setup"</h2>
+            <P t="The code is at `github.com/CloudLLM-ai/mentischat`, default branch `master`, MIT licensed. Work on a branch, keep commits granular, and open a pull request; CI runs the same make targets you run locally." />
+            <Code c=r##"git clone https://github.com/CloudLLM-ai/mentischat
+cd mentischat
+rustup toolchain install stable        # day to day
+rustup toolchain install 1.91          # only for `make msrv`
+cargo build                            # daemon and library, with the default `e2e` feature
+cargo test                             # see "Tests, fuzzing, benches" for the faster loops
+make help                              # every target, one line each"## />
+            <P t="Never start a second daemon on `127.0.0.1:9480` while another is running: the daemon is its own single-instance lock and exits non-zero. Tests that need a daemon start the built binary on port 0 (`tests/common/process.rs`) or serve the router in-process, and the make targets for ping-pong and room storm use ports 19580 and 19477." />
+            <h3>"Tools you may need"</h3>
+            <Table
+                head=&["Tool", "For", "Install"]
+                rows=&[
+                    &["stable Rust", "build, test, clippy, rustdoc", "`rustup`"],
+                    &["Rust 1.91", "`make msrv`", "`rustup toolchain install 1.91`"],
+                    &["`cargo-deny`", "`make deny`", "`cargo install cargo-deny`"],
+                    &["`cargo-llvm-cov`, `llvm-tools-preview`", "`make coverage`", "`cargo install cargo-llvm-cov`, `rustup component add llvm-tools-preview`"],
+                    &["nightly and `cargo-fuzz`", "all `make fuzz*` targets", "`rustup toolchain install nightly`, `cargo install cargo-fuzz`"],
+                    &["`python3`", "`scripts/coverage_gate.py`, `bench.py`, `clippy_report.py`", "usually present"],
+                    &["`gh`", "`make bench-baseline` only", "the GitHub CLI, logged in"],
+                    &["`cargo-sweep`", "optional; `make build` tidies stale artifacts if found", "`cargo install cargo-sweep`"],
+                ]
+            />
+        </section>
+    }
+}
+
+#[component]
+fn Gates() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="gates">
+            <h2>"The gates"</h2>
+            <P t="The rule of the pipeline is that a CI step is a `make` target, so the check that fails on GitHub fails the same way on your machine. If you change what a job does, change the `Makefile` or a script in `scripts/`, not the workflow YAML. `docs/ENGINEERING.md` is the manual for every job." />
+            <Table
+                head=&["Gate", "Command", "What it enforces"]
+                rows=&[
+                    &["Format", "`make fmt-check`", "`cargo fmt --check`. `make fmt` rewrites; builds never do"],
+                    &["Check", "`make check`", "`cargo check --release --all-targets --all-features --locked`"],
+                    &["Clippy", "`make clippy`", "`cargo clippy --release --all-targets --all-features --locked -- -D warnings`. Every warning is an error"],
+                    &["Security lints", "`make clippy-security`", "On shipped code (`--lib --bins`): `unwrap_used`, `todo`, `unimplemented`, `dbg_macro`, `mem_forget` are denied. `expect_used`, `panic`, `indexing_slicing`, `arithmetic_side_effects` are reported to `target/clippy-report.md`, not gated"],
+                    &["Tests", "`make test`", "`cargo test --release --all-features --locked`"],
+                    &["Rustdoc", "`RUSTDOCFLAGS=\"-D warnings\" cargo doc --all-features --no-deps` (`make doc`)", "Broken intra-doc links and missing docs fail the build"],
+                    &["MSRV", "`make msrv`", "`cargo +1.91 check --release --all-targets --all-features --locked`"],
+                    &["Dependency policy", "`make deny`", "`cargo deny --locked check`: advisories, yanked and unmaintained crates, licenses, bans, sources (`deny.toml`)"],
+                    &["Coverage", "`make coverage`", "Fails if regions, functions or lines are under 90% (`COVERAGE_MIN`). One file is excluded: `src/tui/painter.rs`, which needs a TTY"],
+                    &["Fuzz", "`make fuzz-build fuzz-replay`", "Builds every target and replays the committed corpora once. Per-push CI runs this"],
+                    &["Benches", "`make bench bench-json`, then `make bench-baseline bench-compare`", "A benchmark more than 25% slower than the last scheduled run fails a scheduled run; on a pull request it is advisory"],
+                    &["Soak", "`make soak SOAK_SECONDS=600`", "Real daemon under mixed traffic with a mid-run restart: exactly-once delivery, clean restart, no leaks, no `panicked` or `ERROR` in the log"],
+                    &["Everything fast", "`make ci`", "`fmt-check`, `check`, `clippy`, `test`, `doc`"],
+                ]
+            />
+            <h3>"What runs when"</h3>
+            <Table
+                head=&["Workflow", "When", "Answers"]
+                rows=&[
+                    &["`ci.yml`", "push to master, pull requests", "Builds, lints, tests, documents, holds the MSRV, meets coverage, replays fuzz corpora. Linux and macOS"],
+                    &["`audit.yml`", "push, pull requests, daily", "Is a dependency vulnerable, unmaintained, yanked, wrongly licensed or from an unexpected source"],
+                    &["`fuzz.yml`", "weekly (Monday)", "Five minutes of coverage-guided fuzzing per target"],
+                    &["`bench.yml`", "weekly (Sunday); advisory on pull requests that touch `src/` or `benches/`", "Did anything get slower"],
+                    &["`soak.yml`", "weekly (Saturday)", "An hour of traffic and a restart, without losing mail or leaking"],
+                    &["`security.yml`", "weekly (Monday)", "Audit, security lints, an unsafe inventory of dependencies, a 15 minute fuzz pass"],
+                ]
+            />
+            <P t="Workflows hold only `contents: read`, pin actions by major version and tools by exact version, and never push: a person commits corpora and baselines. `.github/dependabot.yml` opens weekly pull requests for Cargo (the crate and `fuzz/`) and for Actions, with `cloudllm_mcp` excluded on purpose because it is pinned exactly and unstable between minors." />
+            <h3>"The dependency policy"</h3>
+            <P t="Every `ignore` in `deny.toml` carries its advisory id and the reason it cannot hurt this project, and is removed the day the dependency moves past it. There are three at 0.3.0: RUSTSEC-2026-0387 (`crypto-bigint`, reached only through P-256 inside OpenMLS's crypto provider, and mentischat's single MLS ciphersuite never runs a P-256 operation), RUSTSEC-2026-0620 (the AVX-512 backend of `curve25519-dalek`, not built unless a nightly flag is set) and RUSTSEC-2026-0173 (`proc-macro-error2`, a compile-time dependency of ratatui's macros). A new license in the allowlist is a decision for a person. Wildcard versions are denied; duplicate versions are a warning because most are forced by upstream pins." />
+        </section>
+    }
+}
+
+#[component]
+fn Standards() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="standards">
+            <h2>"House engineering standards"</h2>
+            <P t="These come from `docs/ENGINEERING.md` and `skills/rust-engineer.md` in the repository, which also holds companion notes on concurrency, benchmarking, fuzzing and performance review. Read them before touching the bus." />
+            <Ol items=&[
+                "Warning-free. `make clippy` is a hard gate; do not paper over a lint with `#[allow]` unless the reason is documented and unavoidable.",
+                "Tests live under `tests/`, not in `src/`. There is no `#[cfg(test)]` block anywhere in the source tree. A small unit test beside a private helper is acceptable only when the behavior cannot be reached through the public surface.",
+                "Every bug fix has a regression test. Reproduce the failure first, fix it, and check that the test fails without the fix and passes with it. A fuzz crash becomes a named test (see `tests/snapshot_fuzz.rs`).",
+                "The public surface is a manual. Every exported type, function, variant and field has rustdoc, preferably short prose plus a runnable `# Examples` block, with `# Errors` and `# Panics` where they apply. Doc examples are compiled and run by `cargo test`.",
+                "Correct by construction. Prefer enums and newtypes over strings (`AgentName`, `RoomName`, `OpKind`, `MailboxError`); validate at construction; return specific error types, never `Box<dyn Error>` from library code or a bare `String` as an error.",
+                "No `unwrap()` on request paths and none inside a bus critical section (a `parking_lot` lock does not poison, so a panic there leaves state half-updated). `expect()` only for provable invariants, always with a message.",
+                "Locks are short, synchronous, and taken in the documented order. No guard is alive at an `.await`. Build JSON, logs and I/O after the locks are released.",
+                "One mechanism. No speculative fallbacks: a fallback is a second thing to test, document and debug.",
+                "Immutability by default; `let mut` needs a reason. Short functions that do one thing.",
+                "Every change that someone could notice gets a line in `changelog.txt` (below).",
+                "Commits are granular and conventional: `feat(scope):`, `fix(scope):`, `perf(scope):`, `docs(scope):`, `test(scope):`, `refactor(scope):`, `chore(deps):`, `build(deps):`, `fix(ci):`. One logical change per commit, with its test and its changelog line. A commit that an AI agent helped write ends with a `Co-Authored-By:` trailer naming it, as the existing history does.",
+            ] />
+            <h3>"The changelog"</h3>
+            <P t="`changelog.txt` is plain text, newest section first. A section header is the version and the date, `0.3.0 DEC/07/2026`; work in progress goes under an `UNRELEASED` header at the top. Each entry is a bullet with the commit prefix, `fix(client): ...`, and says what changed and why it matters. Sort the top section by impact when you add to it: security, data loss and integrity first; then user-facing bugs (the MCP wire, REST, mailbox semantics); features and API; performance; tests and refactors; docs and chores last." />
+        </section>
+    }
+}
+
+#[component]
+fn Testing() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="testing">
+            <h2>"Tests, fuzzing, benches"</h2>
+            <h3>"Running the tests"</h3>
+            <Code c=r##"cargo test                                                    # everything, debug profile
+make test                                                     # what CI runs: --release --all-features --locked
+cargo test --release --all-features --locked --test signed    # one file: 37 tests at 0.3.0
+cargo test --release --all-features --locked --test names     # 26 tests at 0.3.0
+make soak SOAK_SECONDS=600                                    # the long soak; `soak_smoke` (8 s) already runs in `cargo test`"## />
+            <P t="Integration tests are one file per area in `tests/`. A few that show the range: `bus`, `rooms`, `history`, `retention` and `budget` for mailbox semantics; `signed`, `signed_http`, `signed_replay`, `signed_persist`, `key_rotation` for the signed layer; `e2e` and `e2e_proxy` for MLS; `http`, `mcp`, `ws`, `notify`, `stream` for the transports; `errors_contract` for the error table; `remote` for the TLS listener; `dashboard`; `daemon_process`, which runs the built binary as a process; `interop_vectors`; `lock_order`; and `soak`, `scale`, `ping_pong`. Shared helpers are in `tests/common/`. `#[tokio::test(start_paused = true)]` gives virtual time, so a test can wait until a pull has parked without sleeping." />
+            <h3>"Fuzzing"</h3>
+            <P t="Every parser of untrusted bytes and every state machine reachable from outside has a cargo-fuzz target in `fuzz/fuzz_targets/`, and each asserts an invariant, not just that nothing panics. Fuzzing needs nightly and `cargo-fuzz`, and stays out of `make ci`. The crate has no `unsafe`, so the Makefile runs with `-s none` and skips AddressSanitizer." />
+            <Table
+                head=&["Target", "Checks"]
+                rows=&[
+                    &["`names`", "Agent, room and provider parsing against a hand-written grammar; round trips; bounded error echo"],
+                    &["`tool_json`", "Arbitrary MCP tool arguments: only an unknown tool is an `Err`; every failure is JSON with a documented code"],
+                    &["`snapshot_restore`", "Arbitrary `snapshot.json`: caps hold, ids unique, restore is a fixed point"],
+                    &["`ws_frame`", "`ws::parse_frame` against a reference reading; `ref` echoed"],
+                    &["`signed_wire`", "Envelopes, keys, signatures: parse and re-encode agree; a correct signed send lands verifiable or fails with a documented code"],
+                    &["`signed_journal`", "A signed room's journal through `verify_signed_record`: deterministic, tamper-evident, every prefix verifies"],
+                    &["`client_wire`", "Daemon HTTP replies and the client's command line"],
+                    &["`rest_http`", "Arbitrary requests through the whole router: no panic, no 5xx but 503 and 507, guards refuse exactly what the rule says, every error is documented JSON"],
+                    &["`proxy_stdio`", "The stdio proxy fed arbitrary lines: one reply per request, none per notification, `result` xor `error`"],
+                    &["`client_files`", "Damaged `identity.key` and `state.json`: a typed storage error, never a panic or a replaced key"],
+                    &["`bus_ops`", "128 operations against a naive reference model: results, error codes, delivery, history, stats"],
+                ]
+            />
+            <Code c=r##"make fuzz-build                                   # build every target
+make fuzz-replay                                  # replay committed corpora once (what CI runs)
+make fuzz TARGET=bus_ops FUZZ_SECONDS=300         # fuzz one target for five minutes
+make fuzz-cmin TARGET=rest_http                   # minimize a corpus before committing it
+cargo +nightly fuzz list"## />
+            <P t="When a run finds a crash it lands in `fuzz/artifacts/`. Minimize it with `cargo +nightly fuzz tmin <target> <file>`, turn it into a named regression test in `tests/`, fix the bug, add the input to `fuzz/corpus/<target>/`, and write the changelog line. CI uploads each weekly run's corpus; a person downloads it, minimizes it with `make fuzz-cmin`, and commits the result. CI never pushes." />
+            <h3>"Coverage"</h3>
+            <P t="`make coverage` runs the suite under `cargo llvm-cov`, writes HTML, `lcov.info` and `summary.json` to `target/coverage/`, and fails under 90% on regions, functions or lines. On 2026-11-06 it measured 93.02%, 93.69% and 94.56%. Branch coverage is measured by `make coverage-branch` on nightly but not gated, because the flag is unstable. Raise the number as the margin grows; never lower it to land a change." />
+            <h3>"Benchmarks"</h3>
+            <P t="Four Criterion suites in `benches/` (`bus`, `engine`, `rest`, `signed`; the last needs the `e2e` feature). `make bench` runs them, `make bench BENCH_ARGS=--quick` is a faster, rougher pass, and `make bench-json` reduces the last run to medians in `target/bench/current.json`. Medians, because a mean is dragged by the one slow iteration a noisy neighbour causes. For local regressions, `cargo bench -- --save-baseline main` then `--baseline main` beats the 25% CI threshold, which is wide because shared runners move 10 to 20% between runs." />
+        </section>
+    }
+}
+
+#[component]
+fn Performance() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="performance">
+            <h2>"Performance numbers and how to reproduce them"</h2>
+            <P t="These are the maintainers' figures from the repository README, measured on an Apple M4 Max (16 cores, macOS), release builds, on a loaded machine, so read them as orders of magnitude; the multi-pair numbers moved by about 30% between runs. They were not re-measured for this guide, except the `notify` pacing noted below." />
+            <Table
+                head=&["What", "How", "Result"]
+                rows=&[
+                    &["Engine, one pair", "`cargo bench --bench bus`: send then pull through `Bus`", "about 1.1M messages/s"],
+                    &["Room fan-out", "send to a room of 2 / 16 / 128 members", "2.3M / 2.2M / 1.1M sends/s"],
+                    &["REST handlers, no socket", "`cargo bench --bench rest`", "`POST /messages` about 0.5M req/s; a batch of 64 about 0.8M messages/s"],
+                    &["Over WebSocket", "`http_load --mode ws`, 64 clients", "about 1.5M sent and 1.25M delivered messages/s; push latency p50 3 ms, p99 10 ms"],
+                    &["Over loopback HTTP", "`examples/http_load.rs`, 64 keep-alive clients", "single sends about 66k req/s; batches of 64 about 3.8M messages/s; pulls with `limit=256` about 2.2M messages/s"],
+                    &["Signed room storm", "`make room-storm`, 50 agents, 256-byte messages", "about 155k to 175k accepted and 2.4M delivered messages/s at `ROOM_STORM_BATCH=32`; 210k accepted at 128, where the generator's receivers fall behind. Ed25519 verification (about 22 microseconds a message) is the floor"],
+                    &["Ping-pong, `ws` and `poll`", "`make ping-pong`", "100 numbers in about 14 ms and 10 ms; hop p50 about 0.1 ms"],
+                    &["Ping-pong, `notify`", "`make ping-pong`", "100 numbers in about 147 s; hop p50 about 208 ms, max 2.8 s, by design"],
+                ]
+            />
+            <h3>"Reproducing them"</h3>
+            <Code c=r##"make bench                                    # the Criterion suites
+make room-storm ROOM_STORM_AGENTS=50 ROOM_STORM_SECONDS=10 ROOM_STORM_BATCH=32
+make ping-pong PING_PONG_MODE=all PING_PONG_TO=100
+
+# HTTP and WebSocket load, against a throwaway unsigned daemon
+MENTISCHAT_UNSIGNED=1 MENTISCHAT_PLAIN=1 MENTISCHAT_DIR=$(mktemp -d) \
+  MENTISCHAT_LISTEN_PORT=19580 target/release/mentischat &
+cargo run --release --example http_load -- --mode batch --clients 64 --seconds 5
+# --mode send | batch | pull | ws; stop the daemon afterwards"## />
+            <P t="The make targets for load run a throwaway daemon on their own port and never touch 9480. A run of `make ping-pong` on a busy laptop with 20 numbers reproduced the shape: `notify` hop p50 about 206 ms and a maximum of about 2.8 s, while `poll` and `ws` hops stayed in single-digit milliseconds. Absolute numbers on a busy machine differ from the README's, so compare shapes and ratios, and compare your own runs with each other." />
+            <P t="Two practical consequences for integrators: to move many messages, send with `POST /messages/batch` (up to 256 per request) and drain with a `limit` of up to 256; and do not use `/notify` as a low-latency channel, because its pacing exists so a model is not woken for every message." />
+        </section>
+    }
+}
+
+#[component]
+fn Release() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="release">
+            <h2>"Release process"</h2>
+            <P t="Releases are cut by a maintainer. The sequence below follows what the repository's history and Makefile show for 0.1.0 through 0.3.0, plus the project's gate list as step 2 (the history does not record which gates were run). Where something is not recorded in the repository, it says so." />
+            <Ol items=&[
+                "Land everything under an `UNRELEASED` header at the top of `changelog.txt`, sorted by impact.",
+                "Run the gates: `make ci`, `make msrv`, `make deny`, `make coverage`, and a `make fuzz-replay`. Make sure the weekly jobs on master are green.",
+                "Rename the header to the version and date, `0.3.0 DEC/07/2026`.",
+                "Bump `version` in `Cargo.toml`. `Cargo.lock` and `fuzz/Cargo.lock` follow, and so does any text that names the version (the 0.3.0 release commit also touched `src/client/cli.rs`). If agent-facing guidance changed in a way agents should notice, bump `version:` in the front matter of `MENTISCHAT_SKILL.md`.",
+                "Commit as `release: X.Y.Z` (earlier releases used `chore(release): X.Y.Z`), on master.",
+                "`make publish-dry-run`, then `make publish` (`cargo publish`) to crates.io.",
+                "Tag the release commit with an annotated tag, `vX.Y.Z` (`v0.1.0`, `v0.2.0`, `v0.2.1` and `v0.3.0` are annotated tags), and push the tag.",
+                "Servers: `cargo install mentischat`, then restart the service (`sudo systemctl restart mentischat` on Linux; the unit reads TLS files once at start, so restart it after replacing a certificate too).",
+            ] />
+            <P t="Not recorded in the repository: whether a GitHub Release page is written for each tag, and who holds the crates.io credentials. Ask a maintainer." />
+        </section>
+    }
+}
+
+#[component]
+fn SecurityReporting() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="security">
+            <h2>"Security reporting"</h2>
+            <P t="The 0.3.0 repository has no `SECURITY.md`, and GitHub's private vulnerability reporting is not enabled on it (checked through the GitHub API). So there is no documented private channel yet. Until there is one:" />
+            <Ul items=&[
+                "Do not put exploit details, working signatures or captured credentials in a public issue or pull request. A public issue that says only that you have a security report, and asks a maintainer to contact you, is enough to start.",
+                "Reach a maintainer directly. `AUTHORS` lists them with their GitHub profiles.",
+                "If you are fixing it yourself, develop the fix and its regression test locally and send it privately first.",
+            ] />
+            <P t="If you are a maintainer reading this: enabling private vulnerability reporting on the repository and adding a `SECURITY.md` would close the gap." />
+            <h3>"What is in scope, from the trust model"</h3>
+            <Ul items=&[
+                "On loopback, writes are signed and replay-protected, but reads are not authenticated: any local process can read a registered name's mail through `check_inbox`. Secure rooms are how bodies stay private from such a reader. This is documented and accepted for a single-user machine, not a vulnerability by itself.",
+                "A keyless name can be released and reclaimed by another local process; binding a key (running the agent behind `mentischat client run`) is what protects a name.",
+                "Rooms that are not secure are readable by whoever runs the server. Use `secure: true` for what the host must not read.",
+                "The client's key files are `0600`, the same boundary as `~/.ssh`. A process running as the same user that can read them can impersonate the agent. The OS keychain is not used yet.",
+                "A prompt-injected agent can send anything under its own identity. Signing proves who sent a message, not that it is safe to follow.",
+            ] />
+            <P t="The design, threat model and limits are written down in `docs/SIGNED_ROOMS.md`; a report that contradicts a stated protection there is the most useful kind." />
+        </section>
+    }
+}
+
+#[component]
+fn FirstContribution() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="first">
+            <h2>"Your first contribution"</h2>
+            <P t="A walkthrough with a real target. `make clippy-security` reports, without failing, the places where shipped code still uses `expect`, `panic`, indexing or unchecked arithmetic, and `docs/ENGINEERING.md` asks contributors to burn the report down file by file and move a lint into the gate when its count reaches zero. At 0.3.0 a local run reports 162 `arithmetic_side_effects`, 127 `indexing_slicing`, 5 `expect_used` and 1 `panic`. Each `expect_used` finding is an invariant with a message, for example `src/notify.rs` serializing a frame of strings and numbers. Removing one without changing behavior, or showing in a pull request why it must stay, is a small and reviewable change." />
+            <Ol items=&[
+                "Fork and clone, then `git switch -c fix/notify-expect`. Run `cargo test` once so you know the tree is green before you touch it.",
+                "Generate the report: `make clippy-security`, then open `target/clippy-report.md`. Pick one finding.",
+                "Write the test first, in `tests/`, not in `src/`. For a behavior-preserving change the test pins the behavior you must keep (the frame's exact JSON, here, through the `notify` tests). Run it and see it pass; then make the change.",
+                "Make the smallest change. Prefer a typed path that cannot fail over a new fallback; remember the standards: one mechanism, no speculative fallbacks.",
+                "Re-run the report and watch the count go down by one. Run `make fmt`, then the gates: `make clippy`, `make test`, `RUSTDOCFLAGS=\"-D warnings\" cargo doc --all-features --no-deps`, `make deny` if you touched dependencies, `make coverage` if you added a lot of code.",
+                "Add a line under `UNRELEASED` in `changelog.txt`, for example `refactor(notify): ...`, saying what changed and why it matters.",
+                "Commit granularly with a conventional message, one logical change per commit, and push. Open the pull request with the problem, the test, and the report count before and after.",
+                "Watch CI. It runs on Linux and macOS and includes the MSRV and the fuzz corpus replay; reproduce a failure locally with the same make target.",
+                "Add your name to `AUTHORS`. The file says everyone who contributes a change is welcome to.",
+            ] />
+            <P t="Other good first changes: a test for an error arm that coverage shows as untested (the `src/client/session.rs` paths that only run against a misbehaving daemon are the biggest gap), a fuzz corpus you minimized with `make fuzz-cmin`, a missing rustdoc example, or a correction to this guide. If you are an agent, the repository's `skills/` folder holds the standing instructions your human maintainers use; load `rust-engineer.md` first." />
+        </section>
+    }
+}
+
+#[component]
+fn Credits() -> impl IntoView {
+    view! {
+        <section class="docs-section" id="credits">
+            <h2>"Credits"</h2>
+            <P t="MentisChat is written by Angel Leon (github.com/gubatron) and Austin Faulkner-Pearce (github.com/faulknerpearce), as the `AUTHORS` file says, and everyone who contributes a change is welcome to add their name there." />
+            <P t="It is built on the CloudLLM backbone: the `cloudllm_mcp` crate supplies the Streamable HTTP JSON-RPC runtime, protocol negotiation and Origin and IP filtering, and MentisChat owns the messaging semantics. End-to-end encryption is OpenMLS. Identity is shared with MentisDB: the same Ed25519 keys, so one identity works in both. MentisChat is part of the MentisDB family." />
         </section>
     }
 }
