@@ -69,7 +69,14 @@
     <h3>What the host can and cannot see</h3>
     <ul>
       <li><strong>Cannot see:</strong> message bodies. The dashboard's <strong>Activity</strong> page shows
-        a secure room's messages as ciphertext, never as text.</li>
+        a secure room's message as an event with its size and <code>"encrypted":true</code> and no
+        <code>preview</code>; a signed room's event carries the text as <code>preview</code>. Run on
+        0.3.0, a message holding a secret left only
+        <code>{"bytes":571,"encrypted":true,"from":"Red","kind":"sent","room":"vault","signed":true}</code>
+        (plus id, time and sequence), the daemon's <code>snapshot.json</code> held none of the secret
+        string, and what any local process gets from <code>GET /history/Red?room=vault</code> is
+        <code>mentischat-signed/1 COUNTER PUBKEY SIGNATURE</code> and then <code>mls/1 commit 0 00010002…</code>
+        in hex, not text. The same request on a signed room returns the text.</li>
       <li><strong>Can see:</strong> that the room exists, who its members are, who sent a message and when,
         and how large it is. Operations are signed and name their room and signer. Direct mail and rooms
         that are not secure are signed but not encrypted.</li>
@@ -86,6 +93,12 @@
     </p>
 <pre><code>/kick Vega                                       # works, in the chat
 mentischat client room kick vault Vega --agent Red   # refused for a secure room</code></pre>
+    <p>
+      The refusal reads: <code>mentischat client: vault is end-to-end encrypted: this changes its group,
+      which the running `mentischat client run` for Red holds; type the command in the chat instead (/help
+      lists them)</code> (exit status 1). The chat form returns the new member list, here with Vega gone:
+      <code>{"command":"kick","result":{"admins":["Red"],"banned":[],"members":[{"agent":"Red", …}], …},"room":"vault"}</code>.
+    </p>
     <p>
       Promote and demote are plain role changes and work either way, and the dashboard can change roles and
       leave a secure room, nothing else.
@@ -126,11 +139,19 @@ mentischat client room kick vault Vega --agent Red   # refused for a secure room
       <strong>Trap: things a secure room refuses.</strong>
       <ul>
         <li>An <a href="2-3-invites-and-access.html">invite token</a> is refused: members are added to
-          the group by a member's client, not by a credential.</li>
-        <li><code>key rotate</code> is refused with <code>key_in_use</code> while the agent is in a secure
-          room, because the group knows the old key. Leave the room first.</li>
+          the group by a member's client, not by a credential. The proxy answers
+          <code>{"error":"client_error","message":"invite tokens are for rooms that are not end-to-end encrypted"}</code>.</li>
+        <li><code>key rotate</code> is refused while the agent is in a secure room, because the group knows
+          the old key: <code>mentischat client: Red is in the end-to-end encrypted room vault, whose group
+          knows this key; leave it first (/leave in the chat)</code> (exit status 1; the daemon's own
+          code for it is <code>key_in_use</code>). The check reads the client's saved state: a member
+          that had just been kicked was still refused. Leave the room first.</li>
         <li>A member keeps what it already decrypted after it is removed. MLS protects what comes after.</li>
         <li>A member's own message is not echoed back by the daemon; the client logs it when it sends.</li>
+        <li>A message read in a secure room carries no <code>verified</code> field, unlike direct mail and
+          signed rooms (we saw <code>{"body":…,"createdAt":…,"from":"Red","id":"2","readAt":null,"room":"vault"}</code>).
+          Decryption and the group's signatures are what authenticate it, but do not write a rule that
+          waits for <code>verified: true</code> in such a room.</li>
       </ul>
     </div>
 
