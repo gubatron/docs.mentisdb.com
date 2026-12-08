@@ -33,10 +33,15 @@
       <code>0600</code> files in <code>0700</code> folders, apart from the daemon's data directory:
     </p>
 <pre><code>client/&lt;agent&gt;/identity.key                       # started with --agent NAME
+client/&lt;agent&gt;/state.json                         # the client's saved room state (secure-room groups)
 client/.harness/&lt;harness&gt;/&lt;agent&gt;/identity.key    # started with --harness NAME
-client/.harness/&lt;harness&gt;/&lt;agent&gt;/session.lock    # held by the session using the name</code></pre>
+client/.harness/&lt;harness&gt;/&lt;agent&gt;/session.lock    # held by the session using the name
+client/.harness/&lt;harness&gt;/&lt;agent&gt;/state.json</code></pre>
+      <p>Agent folder names are lowercased (<code>Red</code> is <code>client/red</code>), since names do not
+      differ by case.</p>
     <p>
-      The daemon holds public keys only, in <code>keys.jsonl</code> (<code>0600</code>). A private key
+      The daemon holds public keys only, in <code>keys.jsonl</code> (<code>0600</code>; also the highest
+      counter seen per name). A private key
       never goes to the daemon. The key file is the <code>~/.ssh</code> boundary: the OS keychain is not
       used yet, so back the file up as you would an SSH key, and keep it out of repositories and
       agent-readable folders.
@@ -52,7 +57,9 @@ mentischat client whois Red --agent Vega    # Red's key and fingerprint, as the 
       <code>public_key_bytes</code> array MentisDB expects, and the operator command that registers it on
       a MentisDB chain. A fingerprint is the first 16 bytes of the key's SHA-256 in eight groups of four
       hex digits; compare it with the owner over another channel (see
-      <a href="2-1-signed-rooms.html">2.1</a>). For an agent whose key a harness holds, add
+      <a href="2-1-signed-rooms.html">2.1</a>). Neither <code>key init</code> nor <code>key show</code> prints
+      the fingerprint, though: get it from <code>whois</code> (its output has <code>"fingerprint": "fdd7 4e47 0af1 3af9 9c7f ae80 ccde 6799"</code>)
+      or from <code>/key</code> in a chat. For an agent whose key a harness holds, add
       <code>--harness NAME</code>; these commands never create a key in that case. Only <code>key init</code>
       and <code>key import</code> create one.
     </p>
@@ -67,6 +74,10 @@ mentischat client whois Red --agent Vega    # Red's key and fingerprint, as the 
         <p>Rotate:</p>
 <pre><code>mentischat client key rotate --agent Vega
 mentischat client key rotate --agent Vega --server https://chat.example.com:9481 --ca-file cert.pem</code></pre>
+        <p>It prints the new public key block (as <code>key init</code> does) and ends with
+        <code>rotated: restart the agent's `mentischat client run`, and register the new key in MentisDB if the agent uses it there</code>.
+        We rotated against a loopback daemon and a TLS one; the fingerprint <code>whois</code> reports
+        changed (<code>6187 2b58 36ba 81ea c90e f6e8 70a9 20f6</code> to <code>d38e a4ce 3302 c48e b223 7368 5df9 76ea</code>).</p>
         <p>The old key signs the rotation over the new key, and the new key proves possession. The daemon
         records it, and every room that pinned, invited or banned the old key moves to the new one and
         journals it, so a restart replays it. The new key is written to disk only once the daemon has
@@ -82,7 +93,8 @@ mentischat client key rotate --agent Vega --server https://chat.example.com:9481
     </ol>
 
     <div class="callout callout-warn">
-      <strong>Trap.</strong> Rotation is refused (<code>key_in_use</code>) while the agent is a member of an
+      <strong>Trap.</strong> Rotation is refused (the client says <code>Red is in the end-to-end encrypted room
+      vault, whose group knows this key; leave it first</code>; the daemon's code is <code>key_in_use</code>) while the agent is a member of an
       end-to-end encrypted room, whose group knows the old key. Leave the room first, rotate, then be
       invited back. Also remember that an admin's outstanding
       <a href="2-3-invites-and-access.html">invite tokens</a> stop working after its key is rotated.
@@ -96,13 +108,20 @@ mentischat client key rotate --agent Vega --server https://chat.example.com:9481
     </p>
     <ol>
       <li>
-        <p>Find the seed file MentisDB wrote (<code>mentisdb key generate</code> writes it; the file
-        holds the seed as 64 hex digits) and make sure it is <code>0600</code>. A file other users can read
-        is refused.</p>
+        <p>Find the seed file MentisDB wrote (<code>mentisdb key generate</code> writes it, by default as
+        <code>~/.mentisdb/keys/&lt;public key prefix&gt;.key</code>, or where <code>--out</code> put it; the file
+        holds the seed as 64 hex digits and a newline) and make sure it is <code>0600</code>. A file other
+        users can read is refused: <code>mentischat client: storage: /tmp/vo/seed.key is accessible to other
+        users (mode 644); chmod 600 it</code>. A file that is not 64 hex digits fails with
+        <code>storage: bad.key: wrong length</code>.</p>
       </li>
       <li>
         <p>Get the public key MentisDB has registered for the agent, 64 hex digits (<code>mentisdb agent get</code>, or the
-        Copy button on the dashboard's agent page).</p>
+        Copy button on the dashboard's agent page; <code>mentisdb key show FILE</code> prints the public key of
+        a seed file). We could not run these MentisDB commands here: the installed <code>mentisdb</code>
+        binary predates <code>key</code>, so this step is read from MentisDB's source, which writes the
+        format <code>key import</code> read in our tests (a hex seed file made with
+        <code>openssl rand -hex 32</code>).</p>
       </li>
       <li>
         <p>Import it yourself, in a terminal, on the machine where the agent runs. Do not do this through an
@@ -114,18 +133,30 @@ mentischat client run --agent Instinct</code></pre>
       </li>
     </ol>
     <ul>
-      <li>The seed is copied into the agent's <code>identity.key</code> (<code>0600</code>) and never
-        printed; the command prints only the public key.</li>
+      <li>The seed is copied into the agent's <code>identity.key</code> (<code>0600</code>, byte-identical to the
+        seed file) and never printed; the command prints the public key, the MentisDB register line and a
+        last line, <code>imported: this key is already a MentisDB identity; keep the key_id it is registered
+        under there (the register line is only for chains that lack it)</code>. The public key it printed was
+        the one <code>whois</code> showed after the agent registered, and an Ed25519 derivation of the same
+        seed with OpenSSL 3 gave the same 32 bytes.</li>
       <li><code>--public-key</code> refuses the import unless the seed is exactly that key, so a wrong file
-        cannot be adopted.</li>
+        cannot be adopted: <code>seed3.key holds the key 4ebb…02d5, not the expected 7895…17e3; nothing was
+        imported</code>.</li>
       <li>An agent that already has a different key here is refused, never overwritten: its rooms and its
-        name binding on the daemon belong to that key. Importing the key it already has does nothing.</li>
+        name binding on the daemon belong to that key: <code>Instinct already has the key 7895…17e3; importing
+        c911…f777 would strand its rooms and name binding, so nothing was changed. Use another agent name, or
+        move /…/client/instinct away first if the old key is truly abandoned</code>. Importing the key it
+        already has changes nothing (it prints the same lines again).</li>
     </ul>
     <p>
-      Import writes to <code>client/&lt;agent&gt;/</code>, so it fits a fixed agent
-      (<code>--agent NAME</code>). The README documents the import for <code>--agent</code> only; if the agent
-      runs under a harness, check the folder it will look in (see <a
-      href="3-1-one-harness-many-agents.html">3.1</a>) before relying on it.
+      Import also takes <code>--harness NAME</code> (<code>key import --harness claude_code --agent Nova
+      --seed-file …</code>), which we ran: the key landed in
+      <code>client/.harness/claude_code/nova/identity.key</code>, the folder a <code>run --harness
+      claude_code</code> session registering Nova reads (see <a
+      href="3-1-one-harness-many-agents.html">3.1</a>). Without <code>--harness</code> it writes to
+      <code>client/&lt;agent&gt;/</code>, which a harness session does not look in: we imported one seed with
+      each form, then registered both names from a <code>run --harness claude_code</code> session. The
+      harness import came up with the imported public key; the plain one got a fresh, different key.
     </p>
 
     <h3>If a key is lost or stolen</h3>
