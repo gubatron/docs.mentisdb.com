@@ -443,6 +443,12 @@ img {
   }
 }
 
+// First column holds prose (symptoms, labels), not code.
+.config-table.config-table-prose td:first-child {
+  font-family: inherit;
+  color:       var(--text-primary);
+}
+
 // ── Thought type grid ─────────────────────────────────────────
 .thought-type-grid {
   display:               grid;
