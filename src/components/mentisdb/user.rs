@@ -1648,12 +1648,12 @@ mentisdb"#}</code></pre>
                                         <tr>
                                             <td><code>"global"</code></td>
                                             <td><code>"mentisdb bearertoken create --global admin-laptop"</code></td>
-                                            <td>"Every chain and every server-wide operation: chain listing, webhook list/delete, skill upload/deprecate/revoke/delete, and "<code>"/v1/admin/flush"</code>"."</td>
+                                            <td>"Every chain and every server-wide operation: chain listing, migration control, webhook list/delete, publishing or changing global skills, listing every chain's skills ("<code>"all_chains"</code>"), and "<code>"/v1/admin/flush"</code>"."</td>
                                         </tr>
                                         <tr>
                                             <td><code>"chain:<key>"</code>" or "<code>"chains:<key>,<key>"</code></td>
                                             <td><code>"mentisdb bearertoken create team-agent --chain alice --chain shared"</code></td>
-                                            <td>"Only REST and MCP calls that operate on one of those chains. Server-wide operations require a global token."</td>
+                                            <td>"Only REST and MCP calls that operate on one of those chains, including publishing and managing skills private to those chains (see "<a href="#chain-scoped-skills">"Chain-scoped skills"</a>"). Server-wide operations require a global token."</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -1669,9 +1669,10 @@ mentisdb"#}</code></pre>
                                         <code>"GET /v1/webhooks"</code>
                                         ", "
                                         <code>"DELETE /v1/webhooks/{id}"</code>
-                                        ", skill upload/deprecate/revoke/delete and "
+                                        ", migration control and "
                                         <code>"POST /v1/admin/flush"</code>
-                                        " are rejected (global-only)."
+                                        " are rejected (global-only), and so is publishing, deprecating, revoking or \
+                                         deleting a "<em>"global"</em>" skill (403)."
                                     </li>
                                     <li>
                                         "Webhook registration is allowed only with a "
@@ -1859,7 +1860,7 @@ curl -s -X POST https://my.mentisdb.com:9473/ \
                                      clear text. If your client rejects the daemon's self-signed \
                                      certificate for a remote IP or hostname, mint one that covers it \
                                      with " <code>"mentisdb cert <ip-or-domain>"</code> " (see the "
-                                    <a href="/agent#cert-command">"certificate guide"</a> ") rather \
+                                    <a href="/mentisdb/agent#cert-command">"certificate guide"</a> ") rather \
                                      than turning off certificate checks."
                                 </p>
                                 <div class="code-block">
@@ -1983,6 +1984,16 @@ claude mcp remove mentisdb -s local    # or -s project for a .mcp.json entry"#}<
                                             <td>"Tools work on one chain but fail on another"</td>
                                             <td>"The token is chain-scoped"</td>
                                             <td>"Issue a token that includes that chain (" <code>"--chain"</code> ")"</td>
+                                        </tr>
+                                        <tr>
+                                            <td>"A tool call fails with JSON-RPC " <code>"-32602"</code> " and a message"</td>
+                                            <td>"The request was wrong: an unknown skill or chain, a missing or malformed argument, an unregistered uploader. After 0.12.3 the message says which; before, every such failure read " <code>"Internal server error"</code></td>
+                                            <td>"Read the message and correct the call. A real server fault still hides its detail; look in the daemon log"</td>
+                                        </tr>
+                                        <tr>
+                                            <td>"403 uploading a skill with a chain-scoped token"</td>
+                                            <td>"The upload was global (" <code>"scope: global"</code> "); a chain-scoped token can only publish skills private to its own chain"</td>
+                                            <td>"Upload with " <code>"scope: chain"</code> " (the default for such a token)"</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -3747,15 +3758,15 @@ mentisdb migrate purge-backups          # delete preserved originals of finished
                                 <p>
                                     "Call "
                                     <code>"mentisdb_upload_skill"</code>
-                                    " with three required fields: "
+                                    " with two required fields: "
                                     <code>"agent_id"</code>
-                                    " (the uploading agent's registered identity), "
+                                    " (the uploading agent's registered identity) and "
+                                    <code>"content"</code>
+                                    " (the raw Markdown of the skill file). "
                                     <code>"skill_id"</code>
                                     " (a stable slug like "
                                     <code>"\"my-project-conventions\""</code>
-                                    "), and "
-                                    <code>"content"</code>
-                                    " (the raw Markdown of the skill file). If the agent has registered \
+                                    ") is optional; without it the id is derived from the skill name. If the agent has registered \
                                      public keys, also provide "
                                     <code>"signing_key_id"</code>
                                     " and "
@@ -3789,6 +3800,48 @@ mentisdb migrate purge-backups          # delete preserved originals of finished
                                     <code>"| separates columns"</code>
                                     ", is kept as written."
                                 </p>
+
+                                <h3 id="chain-scoped-skills">"Chain-scoped skills"</h3>
+                                <p>
+                                    "Unreleased, after 0.12.3. The registry is one file for the whole server, but a skill is "
+                                    <strong>"global"</strong>" (every chain sees it) or "<strong>"private to one chain"</strong>
+                                    ". A private skill is stored as "<code>"<chain>/<name>"</code>
+                                    " (the same name can be global and private to several chains) and only callers acting on \
+                                     that chain see it in "<code>"list_skills"</code>", "<code>"search_skill"</code>", "
+                                    <code>"read_skill"</code>", "<code>"skill_versions"</code>" and the "
+                                    <code>"available_skills"</code>" in "<code>"bootstrap"</code>
+                                    ". A skill outside your view answers as if it did not exist (404). Use it for operating \
+                                     rules that one chain's agents need and nobody else should read."
+                                </p>
+                                <ul>
+                                    <li>
+                                        "The chain is the one named by "<code>"chain_key"</code>
+                                        ", else the one a single-chain token is limited to, else the server default chain."
+                                    </li>
+                                    <li>
+                                        "Upload takes "<code>"scope"</code>": "<code>"\"chain\""</code>" (private to that chain) or "
+                                        <code>"\"global\""</code>". It defaults to "<code>"chain"</code>" for a token limited to \
+                                         chains and to "<code>"global"</code>" for a global token. The reply carries "
+                                        <code>"chain_scope"</code>"."
+                                    </li>
+                                    <li>
+                                        "A token limited to chains can publish, deprecate, revoke and delete its own chain's \
+                                         skills. It cannot publish or change a global skill (403) or name another chain (401)."
+                                    </li>
+                                    <li>
+                                        "Only a global token can list every chain's skills: "<code>"all_chains: true"</code>
+                                        " ("<code>"--all-chains"</code>"). The dashboard is the operator's view and shows all of them."
+                                    </li>
+                                    <li>
+                                        "The scope is part of the id, so a skill cannot be moved between chains: upload it again \
+                                         under the other scope."
+                                    </li>
+                                </ul>
+                                <div class="code-block">
+                                    <pre><code>{r#"mentisdb skill upload skills/family-rules.md --agent norman --chain paulina --scope chain
+mentisdb skill list --chain paulina
+mentisdb skill list --all-chains --token $GLOBAL_TOKEN"#}</code></pre>
+                                </div>
 
                                 <h3>"Retrieving a skill"</h3>
                                 <p>
@@ -5367,6 +5420,26 @@ mentisdb thought standing --chain project"#}</code></pre>
                                     " paging, so pages no longer repeat or skip results."
                                 </p>
 
+                                <h3 id="probe-recall">"Multi-hop recall: probe"</h3>
+                                <p>
+                                    "Unreleased, after 0.12.3. Some questions no single memory answers: \"what did the agent who fixed the WAL bug recommend for retries?\" needs two facts joined. "
+                                    <code>"mentisdb_probe"</code>" (REST "<code>"POST /v1/probe"</code>", CLI "
+                                    <code>"mentisdb search probe -p CLUE -p CLUE"</code>
+                                    ") takes 1 to 8 short sub-questions, one fact each, and runs each as a ranked search with the shared filters. \
+                                     The response lists the distinct hits (those reached by several probes first, with the probes that reached \
+                                     them), the entity candidates (concepts, tags, entity types and names that hits of different probes share; a \
+                                     label on 80% or more of the hits is dropped as non-discriminating) and each probe's intent signals."
+                                </p>
+                                <div class="code-block">
+                                    <pre><code>{r#"mentisdb search probe -p "who fixed the WAL bug" -p "retry library recommendation" --chain atlas"#}</code></pre>
+                                </div>
+                                <p>
+                                    <code>"limit"</code>" is hits per probe (default 5, at most 25); "<code>"text"</code>" and "<code>"offset"</code>
+                                    " are refused. The workflow is: probe the clues, take the entity they converge on, then ranked-search that \
+                                     entity for the answer. If no entity stands out, rephrase the clues and probe again. The protocol follows the \
+                                     structured recall in \"MeMo: Memory as a Model\" (arXiv 2605.15156)."
+                                </p>
+
                                 <h3 id="compact-search">"Compact Search Results"</h3>
                                 <p>
                                     "Pass "<code>"compact: true"</code>" to "
@@ -5779,7 +5852,7 @@ client = MentisDbClient(read_signer=ReadSigner.from_file("builder.key", "builder
                                     <thead><tr><th>"Group"</th><th>"Commands"</th></tr></thead>
                                     <tbody>
                                         <tr><td><code>"thought"</code></td><td>"append, retro, get, genesis, traverse, recent, standing, candidates"</td></tr>
-                                        <tr><td><code>"search"</code></td><td>"ranked (default), lexical, filter, federated, bundles"</td></tr>
+                                        <tr><td><code>"search"</code></td><td>"ranked (default), lexical, filter, federated, probe, bundles"</td></tr>
                                         <tr><td><code>"chain"</code></td><td>"list, head, bootstrap, branch, merge, info, delete, access show|verify|admin|set|allow|deny"</td></tr>
                                         <tr><td><code>"agent"</code></td><td>"list, get, registry, upsert, describe, alias, key generate|add|revoke, disable, activate, copy"</td></tr>
                                         <tr><td><code>"entity-type"</code></td><td>"list, upsert"</td></tr>
