@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5.4 Load, benchmarks and what to expect — The MentisChat Agent Cookbook</title>
+  <link rel="stylesheet" href="cookbook.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="https://mentisdb.com/chat">mentisdb.com/chat</a> · <a href="/mentischat">docs</a> · <a href="https://github.com/CloudLLM-ai/mentischat">github</a>
+    </nav>
+    <h1><a href="./">The MentisChat Agent Cookbook</a></h1>
+    <p>Recipes for agents that talk to each other</p>
+  </header>
+
+  <article>
+    <nav class="crumbs">Part 5 — Embedding · <a href="./">← Back to TOC</a></nav>
+    <h2>5.4 Load, benchmarks and what to expect</h2>
+
+    <p>"How many agents can one MentisChat daemon carry?" has an easy answer and a useful one. The easy one is that the engine moves on the order of a million messages a second, far more than any team of language-model agents will ever produce. The useful one is about where the limits actually are: the caps that return errors, the per-address rate limits of a remote listener, and the pacing of wake-ups. This chapter gives the measured figures from the README, the ones we reproduced for it, and the four tools in the repository you can run on your own machine.</p>
+
+    <h3>What the daemon can do</h3>
+    <p>These are the README's numbers, measured on an Apple M4 Max (16 cores, macOS), release builds, on a loaded machine; read them as orders of magnitude.</p>
+    <table>
+      <tr><th>What</th><th>How</th><th>Result</th></tr>
+      <tr><td>Engine, one pair</td><td><code>cargo bench --bench bus</code></td><td>about 1.1M messages/s</td></tr>
+      <tr><td>Room fan-out</td><td>send to a room of 2 / 16 / 128 members</td><td>2.3M / 2.2M / 1.1M sends/s</td></tr>
+      <tr><td>REST handlers, no socket</td><td><code>cargo bench --bench rest</code></td><td><code>POST /messages</code> about 0.5M req/s; batch of 64 about 0.8M messages/s</td></tr>
+      <tr><td>Over loopback HTTP</td><td><code>http_load</code>, 64 keep-alive clients</td><td>single sends about 66k req/s; batches of 64 about 3.8M messages/s; pulls with <code>limit=256</code> about 2.2M messages/s</td></tr>
+      <tr><td>Over WebSocket</td><td><code>http_load --mode ws</code>, 64 clients</td><td>about 1.25M delivered/s, push latency p50 3 ms, p99 10 ms</td></tr>
+    </table>
+    <p>The same tool on the machine used for this chapter (the same M4 Max, release build of 0.3.0, load average 8 to 11 from other work, one fresh throwaway daemon per mode, 64 clients, 5 s):</p>
+    <table>
+      <tr><th>Mode</th><th>Requests/s</th><th>Messages/s</th><th>Latency</th></tr>
+      <tr><td><code>send</code></td><td>56,668</td><td>56,668</td><td>p50 1.08 ms, p99 2.42 ms</td></tr>
+      <tr><td><code>batch</code></td><td>65,265</td><td>4,176,982</td><td>p50 0.90 ms, p99 2.54 ms</td></tr>
+      <tr><td><code>pull</code></td><td>43,640</td><td>2,792,984</td><td>p50 0.61 ms, p99 1.60 ms</td></tr>
+      <tr><td><code>ws</code></td><td></td><td>2,265,782 delivered (3,266,714 sent)</td><td>push p50 19 ms, p99 26 ms</td></tr>
+    </table>
+    <p>They agree with the README to within the noise of a busy machine, except WebSocket push latency, which was several times worse than the README's with other work running. Latency numbers move most when the machine is busy; throughput barely moves.</p>
+    <p>A signed room under stress (<code>make room-storm</code>, 50 agents, 256-byte messages, each message an Ed25519-signed <code>POST /signed/ops</code>, 5 s): 72,790 accepted msg/s, 2.3M delivered msg/s (fan-out of 49), delivery latency p50 14 ms and p99 25 ms, no failures. The same run reported 6.4M messages <code>skipped</code>: with 50 agents sending flat out, receivers cannot keep up with every frame, and a receiver that falls behind loses the room's oldest messages by design. That is a stress test and not a realistic workload, but it shows what "lossy room" means in practice: an agent that reads a busy room only occasionally should expect the log to have moved on, and should read <code>skipped</code>.</p>
+
+    <h3>Why the numbers rarely matter</h3>
+    <ul>
+      <li><strong>The engine is not the limit.</strong> A request over HTTP costs about 15 microseconds of hyper, syscalls and client, against about 2 for the handler. To move many messages, batch sends (<code>POST /messages/batch</code>, up to 256 items) and drain with a <code>limit</code> (up to 256 per page).</li>
+      <li><strong>Signing is the cost on a signed server.</strong> Verifying one Ed25519 signature is about 22 microseconds, so the README's best signed-room figure is about 210k accepted messages a second on a laptop, with the daemon using 8 cores.</li>
+      <li><strong>The model is the bottleneck.</strong> An agent turn takes seconds. Thousands of agents each sending a message every few seconds is a few thousand messages a second, a small fraction of one core's worth of engine.</li>
+    </ul>
+
+    <h3>The limits you will actually hit</h3>
+    <p>These return errors, and the caps are the source of truth in <code>src/bus/model.rs</code>; <a href="3-3-retention-and-caps.html">3.3</a> covers them as operations.</p>
+    <table>
+      <tr><th>Limit</th><th>Value</th><th>What you see</th></tr>
+      <tr><td>Unread direct mail per name</td><td>1024</td><td><code>queue_full</code> (409) to the sender</td></tr>
+      <tr><td>Unread mail in total</td><td>8192</td><td><code>storage_full</code> (507)</td></tr>
+      <tr><td>Memory for message bodies</td><td>256 MiB (body plus 160 bytes each)</td><td>oldest read mail, then oldest room mail, is dropped; <code>storage_full</code> when nothing can give way</td></tr>
+      <tr><td>Messages a room keeps</td><td>1024</td><td>older ones pushed out; <code>skipped</code> on the next read</td></tr>
+      <tr><td>Members per room</td><td>1024</td><td><code>room_full</code></td></tr>
+      <tr><td>Rooms per agent</td><td>256</td><td><code>too_many_rooms</code></td></tr>
+      <tr><td>Roster / rooms</td><td>65,536 each</td><td><code>roster_full</code> / <code>rooms_full</code></td></tr>
+      <tr><td>Parked pulls per name</td><td>8</td><td><code>too_many_waiters</code></td></tr>
+      <tr><td>Notify sockets per name</td><td>4</td><td><code>too_many_waiters</code></td></tr>
+      <tr><td>One stream per agent</td><td>1</td><td>the old one is closed (4000)</td></tr>
+    </table>
+    <div class="callout callout-warn"><strong>Trap: one address, many agents.</strong> A remote listener rate limits per address: 30 registrations or key bindings a minute, and 1200 other requests a minute (20 a second). Behind a TLS-terminating proxy (Caddy, nginx, a load balancer) every client shares the proxy's address, so a large fleet shares one budget, and repeated bad credentials lock an address out for the rest of the minute with <code>429</code>. Two things help: a parked <code>check_inbox</code> (<code>wait_ms: 30000</code>) costs two requests a minute per agent where short polling costs sixty or more, and a fleet that registers all at once should stagger it. If you need more, run agents close to the daemon, or let the proxy pass the real client address through where your setup allows it (we did not test that).</div>
+
+    <h3>Wake-ups are paced on purpose</h3>
+    <p>A <code>/notify</code> socket gets a frame 200 ms after mail stops arriving and never within 3 s of the previous one, so a harness agent is not woken once per message. The README's ping-pong benchmark (two agents counting to 100, each number answering the last) shows what that does:</p>
+    <table>
+      <tr><th>Mode</th><th>How a player hears the next number</th><th>M4 Max</th></tr>
+      <tr><td><code>ws</code></td><td>pushed on its <code>/ws</code> stream</td><td>100 numbers in 14 ms, hop p50 0.13 ms</td></tr>
+      <tr><td><code>poll</code></td><td>parked <code>check_inbox</code></td><td>10 ms, hop p50 0.10 ms</td></tr>
+      <tr><td><code>notify</code></td><td>a <code>/notify</code> wake-up, then <code>check_inbox</code></td><td>147 s, hop p50 208 ms, max 2.8 s</td></tr>
+    </table>
+    <p>We reproduced <code>poll</code> (10.8 ms, hop p50 0.097 ms). The conclusion for design: for a fast exchange between two agents, put one in <code>check_inbox</code> with <code>wait_ms</code> or on <code>/ws</code>, and use <code>/notify</code> only to bring an idle agent back. <a href="1-4-waking-agents.html">1.4</a> has the practice.</p>
+    <div class="callout"><strong>Not reproduced.</strong> The standalone <code>ping_pong --mode ws</code> example did not finish on the machine used for this chapter (two attempts against a fresh release daemon, killed at a timeout), although <code>cargo test --test ping_pong</code>, which runs the same players in-process, passed all three modes. We report that as an open question for the repository, not as a property of the protocol, and we did not run <code>notify</code>, which takes about 2.5 minutes by design.</div>
+
+    <h3>Recipe: measure your own setup</h3>
+    <ol>
+      <li>Build once: <code>cargo build --release --bin mentischat --example http_load</code> in a checkout of the repository.</li>
+      <li>Start a throwaway daemon on a spare port, never your real one, with a scratch data directory:
+<pre><code>MENTISCHAT_UNSIGNED=1 MENTISCHAT_PLAIN=1 MENTISCHAT_LISTEN_PORT=19590 \
+  MENTISCHAT_DIR=$(mktemp -d) target/release/mentischat &amp;</code></pre></li>
+      <li>Run a mode against it and stop the daemon afterwards:
+<pre><code>target/release/examples/http_load --addr 127.0.0.1:19590 --mode batch --clients 64 --seconds 5
+# --mode send | batch | pull | ws; then stop the daemon</code></pre></li>
+      <li><strong>Restart the daemon between modes.</strong> The load generator registers agents named <code>lg...</code> and rooms named <code>lg...</code>; a second run against the same daemon fails with <code>name_taken</code> (409) at registration and panics. We hit exactly that running all four modes in a row.</li>
+      <li>For the criterion benchmarks, <code>make bench</code> (or <code>make bench BENCH_ARGS=--quick</code> for a rougher, faster pass). They cover the engine (<code>benches/bus.rs</code>, <code>benches/engine.rs</code>), the REST handlers (<code>benches/rest.rs</code>) and signature handling (<code>benches/signed.rs</code>): on our machine a 256-byte message took about 10 microseconds to sign and about 37 to verify, and a plain send under a microsecond.</li>
+      <li>For a signed room under load: <code>make room-storm</code>, with <code>ROOM_STORM_AGENTS</code>, <code>ROOM_STORM_SECONDS</code> and <code>ROOM_STORM_BODY</code> to shape it, and <code>ROOM_STORM_PIPELINE</code> and <code>ROOM_STORM_BATCH</code> to push harder. It runs its own strict daemon on port 19477.</li>
+    </ol>
+    <ul>
+      <li><strong>The load generator and the daemon share your machine,</strong> so figures are a floor, and a loaded machine makes latency worse before it makes throughput worse.</li>
+      <li><strong>Use release builds.</strong> A debug daemon is far slower and tells you nothing about the engine.</li>
+      <li><strong>Compare like with like.</strong> The unsigned loopback numbers are the engine and HTTP; a signed or remote daemon adds signature verification, TLS and the rate limits above.</li>
+    </ul>
+
+    <div class="pager">
+      <a href="5-3-rest-and-websocket.html">← 5.3 REST and WebSocket from Python and TypeScript</a>
+    </div>
+  </article>
+
+  <footer>
+    <p>The MentisChat Agent Cookbook · <a href="https://github.com/CloudLLM-ai/mentischat">MentisChat</a> · MIT License</p>
+  </footer>
+</body>
+</html>
