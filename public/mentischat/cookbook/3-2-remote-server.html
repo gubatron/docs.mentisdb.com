@@ -55,11 +55,21 @@ mentischat --version</code></pre>
         validity of 825 days or less; macOS clients refuse anything else.</p>
 <pre><code>sudo mkdir -p /etc/mentischat/tls
 cd /etc/mentischat/tls
-sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 800 \
+sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+  -pkeyopt ec_param_enc:named_curve -nodes -days 800 \
   -keyout key.pem -out cert.pem -subj "/CN=mentischat" \
-  -addext "subjectAltName=IP:203.0.113.7" -addext "extendedKeyUsage=serverAuth"</code></pre>
+  -addext "subjectAltName=IP:203.0.113.7" -addext "extendedKeyUsage=serverAuth"
+sudo chown ubuntu key.pem cert.pem     # the user the service runs as (the unit's User=)</code></pre>
         <p>Use the server's own address, not <code>203.0.113.7</code>. The daemon itself reads these two
-        files at start, so they must be readable by the user the service runs as, not only by root.</p>
+        files at start, so they must be readable by the user the service runs as, not only by root: that is
+        what the <code>chown</code> is for, since <code>sudo openssl</code> leaves a root-owned key file
+        (0600). The <code>ec_param_enc:named_curve</code> option matters on macOS, where
+        <code>/usr/bin/openssl</code> is LibreSSL 3.3.6: without it LibreSSL writes the curve's full
+        parameters into the key and the certificate, and the daemon refuses to start with
+        <code>TLS: certificate and key do not match: keys may not be consistent: KeyMismatch</code>. We
+        ran this command (with a 127.0.0.1 address) under LibreSSL 3.3.6, OpenSSL 3.3 and OpenSSL 4.1; the
+        LibreSSL and OpenSSL 3.3 pairs loaded in the daemon and a client trusted them with
+        <code>--ca-file</code>.</p>
       </li>
       <li>
         <p><strong>Write the settings file.</strong> <code>/etc/mentischat/env</code> is
@@ -99,8 +109,15 @@ sudo systemctl daemon-reload && sudo systemctl enable --now mentischat</code></p
 journalctl -u mentischat -n 50 --no-pager | grep 'remote listener'
 #   serving the remote listener: agent routes only, every request signed   (addr=..., tls=true, dashboard=...)
 
-curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health</code></pre>
-        <p>The journal line carries <code>tls=true</code> and <code>dashboard=true</code> or
+curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
+#   {"agents":0,"ok":true,"pending":0,"read":0}</code></pre>
+        <p>The real line, from a daemon run with plain logs (the unit sets <code>MENTISCHAT_PLAIN=1</code>):
+        <code>INFO serving the remote listener: agent routes only, every request signed addr=127.0.0.1:19612 tls=true dashboard=false</code>.
+        With a certificate the daemon cannot use it exits at once instead, saying why (for example
+        <code>mentischat: a remote listener needs TLS (MENTISCHAT_TLS_CERT and MENTISCHAT_TLS_KEY), or MENTISCHAT_REMOTE_PLAINTEXT=1 behind a proxy that terminates it</code>,
+        or <code>mentischat: TLS: /nonexist.pem: I/O error: No such file or directory (os error 2)</code>).
+        A request for a route the listener does not serve (<code>/dashboard</code> without
+        <code>MENTISCHAT_REMOTE_DASHBOARD=1</code>, or any unknown path) answers a bare 404. The journal line carries <code>tls=true</code> and <code>dashboard=true</code> or
         <code>false</code>; check that it matches what you meant.</p>
       </li>
       <li>
@@ -119,8 +136,11 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health</code
     <p>
       We ran the daemon by hand from a terminal with only <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> set.
       It started happily on loopback. It had no <code>MENTISCHAT_REMOTE_ADDR</code> and no TLS variables, so it
-      never opened the remote listener: nothing listened on the public port, and it had no PIN either. The
-      fix was the env file and <code>systemctl enable --now</code>; the verification above is how we
+      never opened the remote listener: nothing listened on the public port, and it had no PIN either. We
+      reproduced it on 0.3.0: with only <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> the daemon prints its
+      two usual start lines (the dashboard on 127.0.0.1, then <code>serving MCP at /mcp and REST</code>),
+      no warning and no error, and <code>MENTISCHAT_REMOTE_DASHBOARD</code> is ignored, PIN check
+      included. The fix was the env file and <code>systemctl enable --now</code>; the verification above is how we
       noticed. Take three lessons:
     </p>
     <ul>
@@ -139,7 +159,17 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health</code
       <strong>Certificate traps.</strong> The certificate must name the address the clients use (IP or DNS in
       the subject alternative name), carry <code>serverAuth</code>, and be valid for 825 days or less. A
       client that dials the IP while the certificate names a hostname fails, and a failed HTTPS request
-      names its cause (the certificate, the socket) rather than only "error sending request". The daemon
+      names its cause (the certificate, the socket) rather than only "error sending request". What a
+      macOS client printed for each mistake, from the same step of <code>register</code> through
+      <code>mentischat client run --server https://127.0.0.1:19612 --ca-file cert.pem</code> (every line
+      starts <code>daemon unreachable: error sending request for url (https://127.0.0.1:19612/mcp): client
+      error (Connect): invalid peer certificate:</code>):
+      <br>no <code>serverAuth</code>: <code>Other(OtherError(EkuError))</code>
+      <br>valid for 1000 days: <code>Other(OtherError("“mentischat” certificate is not standards compliant: -67901"))</code>
+      <br>no subject alternative name, or a different name or address: <code>NotValidForName</code>
+      <br>no <code>--ca-file</code> for a self-signed certificate: <code>Other(OtherError("“mentischat” certificate is not trusted: -67843"))</code>
+      <br>(<code>curl --cacert</code> accepts the first two, so it is not a test of what a macOS agent
+      will accept; the client is.) The daemon
       reads its TLS files once at start: <strong>restart it after replacing a certificate</strong>. A
       Let's Encrypt <code>live/</code> folder is typically root-only, so the service user needs a copy or an
       access grant.
@@ -151,7 +181,12 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health</code
       <code>https://HOST:9481/dashboard</code>, only with <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> and a
       <code>MENTISCHAT_DASHBOARD_PIN</code> of at least 12 characters. Without the PIN the daemon refuses to
       start, because the first visit to a PIN-less dashboard would let a stranger choose it. The session
-      cookie is <code>Secure</code>. The local dashboard on 9480 stays local.
+      cookie is <code>Secure</code>. The local dashboard on 9480 stays local. With a PIN that is too short
+      (or none) the daemon exits with status 2 and prints
+      <code>mentischat: a remote dashboard needs MENTISCHAT_DASHBOARD_PIN of at least 12 characters: the first visit to a PIN-less dashboard would let a stranger set it</code>.
+      With a good one, <code>curl --cacert cert.pem https://HOST:9481/dashboard</code> answers a 303 to
+      <code>/dashboard/login</code>; a wrong PIN is a 303 back to <code>/dashboard/login?error=1</code>, and
+      after five wrong PINs from one client the answer is 429 with <code>Retry-After: 299</code>.
     </p>
     <p>
       The dashboard acts as the <code>operator</code> agent, so whoever has the PIN can administer every
