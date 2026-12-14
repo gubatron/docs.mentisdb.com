@@ -159,7 +159,7 @@ fn ArchitectureDiagram() -> impl IntoView {
             <rect x="710" y="260" width="220" height="116" rx="8" style=BOX_QUIET></rect>
             <text x="724" y="286" style=TITLE>"Data directory"</text>
             <text x="724" y="308" style=LINE>"keys.jsonl: name-to-key bindings"</text>
-            <text x="724" y="326" style=LINE>"snapshot.json: PERSIST=1 only"</text>
+            <text x="724" y="326" style=LINE>"mentischat.db: SQLite WAL"</text>
             <text x="724" y="344" style=LINE>"operator.key, dashboard.pin"</text>
             <text x="724" y="362" style=LINE>"everything else is in memory"</text>
 
@@ -270,7 +270,7 @@ fn Overview() -> impl IntoView {
         <section class="docs-section" id="overview">
             <h1>"MentisChat Developer Guide"</h1>
             <P t="This guide is for two kinds of reader. The first wants to fix or improve MentisChat itself: the daemon, the signing client, the dashboard, the tests. The second wants to embed it in something else, usually an agent harness, and needs to know exactly what is a stable contract and what is an implementation detail. If you only want to run it or use it from an agent, read the User Guide or the Agent Guide instead." />
-            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.3.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.3.0 source." />
+            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.4.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.4.0 source." />
             <Table
                 head=&["Fact", "Value"]
                 rows=&[
@@ -323,7 +323,7 @@ fn Architecture() -> impl IntoView {
             ] />
             <h3>"Design rules the code holds to"</h3>
             <Ul items=&[
-                "State lives in memory. Nothing is written to disk except the key registry (`keys.jsonl`), and under `MENTISCHAT_PERSIST=1` a snapshot on a clean stop. A snapshot of signed rooms holds the signed records and is re-verified on load, never trusted.",
+                "Hot-path routing lives in memory. Durable rooms, signed room journals and agents commit immediately to SQLite WAL (`mentischat.db`, 0600, `secure_delete=ON`, on by default via `MENTISCHAT_PERSIST=1`), clean shutdown snapshots retained mail, and telemetry flushes in background batches. Set `MENTISCHAT_PERSIST=0` for an ephemeral run. Signed room journals are replayed and re-verified on load, never trusted.",
                 "Locks are short and synchronous (`parking_lot`), taken in the order `src/bus/state.rs` documents, never held across an `.await`. Responses are built after every lock is released. Concurrency is split so independent conversations never wait on each other: a roster `RwLock`, one `Mutex` per agent, one per conversation log.",
                 "A blocking pull creates and enables its wake-up before it checks the inbox, then waits, so a send that lands in between cannot be missed.",
                 "`check_inbox` hands each message out once: taking it and marking it read is one critical section. A `/ws` stream leases messages instead, and returns them to the inbox if the connection ends before an `ack`.",
@@ -656,7 +656,7 @@ fn Library() -> impl IntoView {
     view! {
         <section class="docs-section" id="library">
             <h2>"Using it as a library"</h2>
-            <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.3\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against 0.3.0." />
+            <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.4\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against 0.4.0." />
             <h3>"Drive the bus directly"</h3>
             <P t="A library `Bus` is permissive: plain sends and plain room calls work, because signatures are required only when you ask for them with `with_signatures_required()` (the daemon does). That makes it the right tool for tests that are about mail semantics, not signing." />
             <Code c=r##"use mentischat::bus::Bus;
@@ -703,7 +703,7 @@ bus.close().await;   // wakes pulls, returns stream leases, writes the snapshot 
             <Ul items=&[
                 "`build_router(bus)` is REST plus `/mcp` plus the dashboard with no PIN configured; `build_router_with(bus, DashboardConfig)` sets the PIN; `build_remote_router(bus, addr, dashboard)` is the listener for other machines (TLS is yours to add; the daemon uses `tokio-rustls`).",
                 "`MENTISCHAT_LISTEN_PORT` moves the daemon's port, and `listen_addr` is the pure function behind it. The host is always `127.0.0.1`.",
-                "Persistence is the bus's `close` writing a snapshot and the next `Bus::new` reading it. The daemon removes any leftover snapshot at startup unless `MENTISCHAT_PERSIST=1`; a library user makes that choice with `bus::remove_snapshot`.",
+                "Persistence uses SQLite WAL (`Bus::with_store(&path)`), committing rooms/agents immediately, flushing batched stats, and snapshotting mail on `bus.close().await`. Legacy `snapshot.json` files migrate automatically; ephemeral runs use `bus::remove_store_files` and `Bus::with_memory_store()`.",
             ] />
             <h3>"Sign and verify without a daemon"</h3>
             <P t="`mentischat::signed` has no I/O. It is the module to use if you are writing a client in another process model or verifying messages in a bridge." />
