@@ -94,8 +94,8 @@ sudo systemctl daemon-reload && sudo systemctl enable --now mentischat</code></p
         <p>The unit runs as <code>ubuntu</code> with <code>ExecStart=/home/ubuntu/.cargo/bin/mentischat</code>
         and <code>ReadWritePaths=/home/ubuntu/.cloudllm</code>; edit <code>User</code>,
         <code>ExecStart</code> and <code>ReadWritePaths</code> for another account. It sets
-        <code>MENTISCHAT_PLAIN=1</code> (no terminal UI), stops with SIGTERM (a clean stop, which writes the
-        snapshot under <code>MENTISCHAT_PERSIST=1</code>) and restarts after a crash, not after a deliberate
+        <code>MENTISCHAT_PLAIN=1</code> (no terminal UI), stops with SIGTERM (a clean stop, which saves the unread
+        mail to the database unless <code>MENTISCHAT_PERSIST=0</code>) and restarts after a crash, not after a deliberate
         stop. systemd reads <code>EnvironmentFile</code> as root, so a root-owned <code>0600</code> file
         works for a service running as another user.</p>
       </li>

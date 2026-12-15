@@ -118,8 +118,8 @@
     </ul>
 
     <div class="callout callout-warn">
-      <strong>Trap: the room is short-lived.</strong> It keeps the latest 1024 messages, and without
-      <code>MENTISCHAT_PERSIST=1</code> a daemon restart discards it. Put anything that must survive
+      <strong>Trap: the room is short-lived.</strong> It keeps the latest 1024 messages, a crash loses
+      its unread messages, and with <code>MENTISCHAT_PERSIST=0</code> a daemon restart discards it. Put anything that must survive
       (the final plan, decisions, commit hashes) in the repository or in a memory system. The room is
       the conversation, not the record.
     </div>

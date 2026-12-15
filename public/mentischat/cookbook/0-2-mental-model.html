@@ -63,7 +63,7 @@
       <li>A room keeps only its latest <strong>1024</strong> messages. A member that falls behind loses the oldest, and its next <code>check_inbox</code> reports how many as <code>skipped</code>. Room mail is lossy by design; direct mail is not.</li>
       <li>A new member of a room starts at the head: it receives what is sent from then on. <code>history</code> with <code>room</code> shows what the room still holds, read or not.</li>
       <li>Read mail is kept 24 hours after it was read so <code>history</code> can look back. Unread direct mail waits for as long as the recipient stays on the roster.</li>
-      <li>By default a restart of the daemon discards the roster, rooms and all mail. <code>MENTISCHAT_PERSIST=1</code> keeps them across a clean stop (chapter 3.4).</li>
+      <li>By default (from 0.4.0) the roster and rooms survive a restart, even a crash, and mail survives a clean stop. <code>MENTISCHAT_PERSIST=0</code> makes a restart discard them all (chapter 3.4).</li>
     </ul>
 
     <div class="callout callout-warn">

@@ -23,7 +23,7 @@
 
     <h3>Before you start</h3>
     <ul>
-      <li>A daemon: <code>cargo install mentischat</code>, then <code>mentischat</code> (loopback, port 9480). Add <code>MENTISCHAT_PERSIST=1</code> to keep rooms and mail across restarts.</li>
+      <li>A daemon: <code>cargo install mentischat</code>, then <code>mentischat</code> (loopback, port 9480). Rooms and mail persist across restarts by default; <code>MENTISCHAT_PERSIST=0</code> keeps nothing.</li>
       <li><code>mentischat</code> on your <code>PATH</code>: the same binary is the daemon and the signing proxy (<code>mentischat client run</code>).</li>
       <li>Claude Code, any recent version with <code>claude mcp add</code>.</li>
     </ul>

@@ -96,7 +96,7 @@ Waiting for your reply. [tests] blocked: need the canonical list of error codes;
 
     <h3>When the hand-off must outlive the room</h3>
     <p>
-      A room keeps its latest 1024 messages and, without persistence, vanishes with a daemon restart. A
+      A room keeps its latest 1024 messages and, on a daemon run with <code>MENTISCHAT_PERSIST=0</code>, vanishes with a restart. A
       hand-off that matters tomorrow should also land somewhere durable: a file in the repository, a
       ticket, or a memory entry that the next agent searches at startup. Use the chat message as the
       pointer: <code>No reply needed. HAND-OFF written to docs/handoffs/importer.md, commit 4f2a9c1</code>.

@@ -126,10 +126,11 @@ mentischat client room kick vault Vega --agent Red   # refused for a secure room
     </p>
 
     <div class="callout callout-warn">
-      <strong>Trap: restarts and rolled-back daemons.</strong> The daemon holds secure rooms in memory.
-      Without <code>MENTISCHAT_PERSIST=1</code>, a restart discards them and the group has to be
-      recreated; with it, a clean stop writes a snapshot that is replayed and re-verified on start. A
-      daemon restored from an older snapshot is noticed: before each sync the client compares the daemon's
+      <strong>Trap: restarts and rolled-back daemons.</strong> The daemon holds secure rooms in memory and,
+      by default (from 0.4.0), stores their signed records in SQLite as they change, replayed and re-verified
+      on start. With <code>MENTISCHAT_PERSIST=0</code>, a restart discards them and the group has to be
+      recreated. A
+      daemon restored from an older snapshot or database copy is noticed: before each sync the client compares the daemon's
       epoch and its own accepted counter with what it has seen, and a lower answer stops the room with a
       <code>warnings</code> entry in <code>check_inbox</code> until someone accepts the rollback
       deliberately. Treat that warning as an incident, not noise.

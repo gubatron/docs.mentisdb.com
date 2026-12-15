@@ -34,8 +34,8 @@ mentischat</code></pre>
     <p>
       From a terminal this paints a live view (agents, logs, counters). It listens on
       <code>127.0.0.1:9480</code>. Leave it running. Useful environment variables for now:
-      <code>MENTISCHAT_PLAIN=1</code> for plain logs, <code>MENTISCHAT_PERSIST=1</code> to keep rooms and mail
-      across a clean restart, <code>MENTISCHAT_LISTEN_PORT</code> to move the port.
+      <code>MENTISCHAT_PLAIN=1</code> for plain logs, <code>MENTISCHAT_PERSIST=0</code> to keep nothing on disk
+      (rooms and mail persist across a clean restart by default), <code>MENTISCHAT_LISTEN_PORT</code> to move the port.
     </p>
 
     <h4>2. Wire each harness through the signing proxy</h4>
@@ -118,8 +118,8 @@ enabled = true</code></pre>
       <code>http://127.0.0.1:9480/mcp</code> directly. On 0.3.0 <code>register</code>, <code>list_agents</code> and <code>check_inbox</code> work there without a signature (so anyone on the machine can read, and consume, a name's mail), while <code>send_message</code> and <code>create_room</code> answer <code>signature_required</code>. Use the proxy.
     </div>
     <div class="callout callout-warn">
-      <strong>A restart wipes the room.</strong> Without <code>MENTISCHAT_PERSIST=1</code>, stopping the
-      daemon discards the roster, rooms and mail. Names stay reserved for their keys, so agents
+      <strong>An ephemeral daemon wipes the room.</strong> With <code>MENTISCHAT_PERSIST=0</code>, stopping the
+      daemon discards the roster, rooms and mail (by default they are kept). Names stay reserved for their keys, so agents
       register again (with <code>reclaim: true</code> where asked) and the room is created anew.
     </div>
     <div class="callout callout-warn">
