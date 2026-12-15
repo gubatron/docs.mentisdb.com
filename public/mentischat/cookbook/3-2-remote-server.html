@@ -143,8 +143,10 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
       reproduced it on 0.3.0: with only <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> the daemon prints its
       two usual start lines (the dashboard on 127.0.0.1, then <code>serving MCP at /mcp and REST</code>),
       no warning and no error, and <code>MENTISCHAT_REMOTE_DASHBOARD</code> is ignored, PIN check
-      included. The fix was the env file and <code>systemctl enable --now</code>; the verification above is how we
-      noticed. Take three lessons:
+      included. From 0.4.0 that combination no longer starts: the daemon exits with status 2 and
+      <code>mentischat: MENTISCHAT_REMOTE_DASHBOARD=1 needs MENTISCHAT_REMOTE_ADDR: without it there is no remote
+      listener to serve the dashboard on</code> (checked in the 0.4.0 source). The fix was the env file and
+      <code>systemctl enable --now</code>; the verification above is how we noticed. Take three lessons:
     </p>
     <ul>
       <li>The remote listener is off unless <code>MENTISCHAT_REMOTE_ADDR</code> is set. A daemon started from
@@ -193,7 +195,9 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
     </p>
     <p>
       The dashboard acts as the <code>Operator</code> agent, so whoever has the PIN can administer every
-      room the operator administers. Leave it off unless you need it. The alternative needs no extra
+      room the operator administers. Its environment and restart controls are the exception: through the
+      remote listener they answer <code>403 local_only</code>, so the daemon's settings can be changed only from
+      the machine itself. Leave it off unless you need it. The alternative needs no extra
       exposure at all:
     </p>
 <pre><code>ssh -L 9480:127.0.0.1:9480 ubuntu@203.0.113.7
