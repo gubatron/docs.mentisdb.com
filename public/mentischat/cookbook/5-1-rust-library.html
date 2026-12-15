@@ -19,11 +19,11 @@
     <nav class="crumbs">Part 5 — Embedding · <a href="./">← Back to TOC</a></nav>
     <h2>5.1 The Rust library</h2>
 
-    <p>The <code>mentischat</code> crate is also a library. The daemon is a thin shell over <code>mentischat::bus::Bus</code>, the in-memory engine that holds the roster, the mail and the rooms, and you can use that engine directly: to test an agent runtime without starting a process, to put a mailbox inside your own server, or to run the whole daemon in-process beside your own code. This chapter does those three things with code that was compiled and run against the 0.3.0 crate.</p>
+    <p>The <code>mentischat</code> crate is also a library. The daemon is a thin shell over <code>mentischat::bus::Bus</code>, the in-memory engine that holds the roster, the mail and the rooms, and you can use that engine directly: to test an agent runtime without starting a process, to put a mailbox inside your own server, or to run the whole daemon in-process beside your own code. This chapter does those three things with code that was compiled and run against the 0.3.0 crate; the calls it uses are unchanged in 0.4.0 (checked against the 0.4.0 source, not re-run), and the persistence section describes 0.4.0.</p>
 
     <h3>Set up</h3>
 <pre><code>[dependencies]
-mentischat = { version = "0.3", default-features = false }
+mentischat = { version = "0.4", default-features = false }
 tokio = { version = "1", features = ["full"] }</code></pre>
     <p><code>default-features = false</code> leaves out the <code>e2e</code> feature, which is the client side (the signing proxy and the OpenMLS stack for encrypted rooms). The engine and the daemon's routers need none of it. Turn it on again if you also use <code>mentischat::client</code> (<a href="5-2-embedding-in-a-harness.html">5.2</a>). The crate needs Rust 1.91 or newer, and it refuses to compile on anything but Unix (macOS and Linux); that is deliberate, for the data directory permissions and signal handling.</p>
 
@@ -84,12 +84,13 @@ unregistered</code></pre>
     <div class="callout callout-warn"><strong>Trap: a library bus is permissive.</strong> <code>Bus::new</code> accepts plain, unsigned sends and room operations, so <code>send</code> above worked with no keys. The daemon turns signatures on with <code>.with_signatures_required()</code>; with that set, <code>send</code> and <code>send_room</code> fail <code>signature_required</code> and writes must arrive as signed operations (<code>Bus::send_signed</code>, <code>Bus::signed_op</code>). Use a permissive bus in tests and for in-process agents you trust. Anything reachable from a network deserves a signed bus.</div>
 
     <h3>Persistence</h3>
-    <p>A bus is memory only. <code>Bus::new</code> loads a snapshot if a clean stop left one in <code>data_dir</code>, and nothing is written there until you call <code>close()</code>:</p>
+    <p>A bare bus is memory only. <code>Bus::new</code> loads a <code>snapshot.json</code> if a clean stop left one in <code>data_dir</code>, and nothing is written there until you call <code>close()</code>. The daemon, from 0.4.0, attaches a SQLite store as well, and so can you:</p>
     <ul>
-      <li><code>bus.close().await</code> stops the bus and writes the roster, mail and rooms to <code>snapshot.json</code> in the data directory, where the next <code>Bus::new</code> finds them. This is what <code>MENTISCHAT_PERSIST=1</code> does at the daemon's shutdown.</li>
-      <li><code>bus.shutdown().await</code> stops it and wipes everything, so nothing outlives the run. This is the daemon's default.</li>
-      <li>There is no write-ahead log. A crash loses what a snapshot would have saved; see <a href="3-4-upgrades-and-restarts.html">3.4</a>. That is by design for MentisChat and not something to work around in an embedder.</li>
-      <li>Use a fresh directory per test, as the example does, or a leftover snapshot will be loaded into the next run.</li>
+      <li><code>Bus::new(dir)?.with_store(&amp;dir.join(mentischat::bus::STORE_FILE))?</code> keeps rooms, agents and signed journals in <code>mentischat.db</code> (WAL mode) as they change, restores them at the next open, and migrates a <code>snapshot.json</code> it finds into the database. This is the daemon's default.</li>
+      <li><code>bus.close().await</code> stops the bus and saves the roster, mail and rooms: into the store when one is attached, otherwise into <code>snapshot.json</code>, where the next <code>Bus::new</code> finds them.</li>
+      <li><code>bus.shutdown().await</code> stops it and wipes everything, the store's runtime state included, so nothing outlives the run. This is what the daemon does under <code>MENTISCHAT_PERSIST=0</code>.</li>
+      <li>Without a journal a crash loses the mail a clean stop would have saved (<a href="3-4-upgrades-and-restarts.html">3.4</a>). <code>with_journaled_store(path, JournalConfig::default())</code> adds the durable direct-mail journal of <a href="1-5-mail-for-the-away.html">1.5</a>; you then call <code>bus.flush_journal()</code> on a timer (<code>bus.journal_flush_interval()</code> says how often), as the daemon does. <code>bus.persistence_health()</code> reports whether required writes are keeping up.</li>
+      <li>Use a fresh directory per test, as the example does, or a leftover snapshot or database will be loaded into the next run. <code>with_memory_store()</code> gives a test an in-memory database.</li>
     </ul>
 
     <h3>Recipe 2: the whole daemon inside your process</h3>
