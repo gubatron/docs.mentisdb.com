@@ -1374,8 +1374,12 @@ mentischat client run --agent Instinct"#}</code></pre>
                     <code>"persistence.status"</code>
                     " "
                     <code>"degraded"</code>
-                    ") until a later write stores their live state. Free the disk or the lock \
-                     and it recovers by itself."
+                    ") until a retry, every 2 seconds, stores their live state. Free the disk or \
+                     the lock and it recovers by itself. The exception is a direct send under "
+                    <code>"MENTISCHAT_JOURNAL_SYNC=full"</code>
+                    " (below): if it cannot be committed it is taken back and fails "
+                    <code>"storage_unavailable"</code>
+                    " too, unless the recipient already took it."
                 </p>
                 <h3>"The mail journal (opt-in)"</h3>
                 <p>
@@ -1589,7 +1593,7 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["The daemon exits at startup with 127.0.0.1:9480 already in use; another instance owns it", "Another daemon owns the port (the exit status is 1)", "Stop it (one instance per port)"],
                         &["The daemon exits at startup with a remote dashboard needs MENTISCHAT_DASHBOARD_PIN of at least 12 characters", "MENTISCHAT_REMOTE_DASHBOARD=1 and no PIN, or a shorter one (the exit status is 2)", "Set a PIN of 12 or more characters"],
                         &["The daemon exits at startup with MENTISCHAT_REMOTE_DASHBOARD=1 needs MENTISCHAT_REMOTE_ADDR", "The remote dashboard was asked for with no remote listener to serve it on (the exit status is 2)", "Set MENTISCHAT_REMOTE_ADDR and its TLS files, or drop MENTISCHAT_REMOTE_DASHBOARD"],
-                        &["/health answers ready: false and persistence.status degraded; a plain create_room fails storage_unavailable (503)", "A write to mentischat.db failed: the database was busy, the disk is full, or another write error (persistence.last_failure says which)", "Free disk space or whatever holds the database. The daemon stores the pending changes on a later write and reports ready again; a refused create_room is safe to retry. Until then a crash would lose the changes not yet stored"],
+                        &["/health answers ready: false and persistence.status degraded; a plain create_room, or a direct send under MENTISCHAT_JOURNAL_SYNC=full, fails storage_unavailable (503)", "A write to mentischat.db failed: the database was busy, the disk is full, or another write error (persistence.last_failure says which)", "Free disk space or whatever holds the database. The daemon tries the pending changes again every 2 seconds and reports ready once they are stored; a refused call is safe to retry. Until then a crash would lose the changes not yet stored"],
                         &["A pull fails inbox_leased (409) with retryAfterMs, or an agent's page carries a name_shared warning", "Two sessions use one agent name: another session holds the name's stream. The dashboard's Listening column shows shared", "Give each session its own name. The holder's lease lasts while its stream is open and 15 seconds after"],
                         &["The daemon exits at startup with status 2 naming the gateway address or an Access setting", "MENTISCHAT_GATEWAY_ADDR is not a loopback HOST:PORT, MENTISCHAT_ACCESS_TEAM or MENTISCHAT_ACCESS_AUD is missing or invalid, or the build has no client (--no-default-features)", "Fix the three variables, then run mentischat check-config, which runs the same checks and binds nothing"],
                         &["The gateway shows retrying with a detail such as bind 127.0.0.1:9482: Address already in use", "The gateway cannot bind its address, or it stopped; local agents are still served", "Free the port. The supervisor retries after 1 to 30 seconds by itself"],

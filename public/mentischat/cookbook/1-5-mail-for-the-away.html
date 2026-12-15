@@ -102,10 +102,10 @@ MENTISCHAT_JOURNAL_SYNC=full MENTISCHAT_JOURNAL=1 mentischat   # fsync, commit o
       <tr><td><code>MENTISCHAT_JOURNAL</code></td><td>off</td><td><code>1</code> turns the journal on</td></tr>
       <tr><td><code>MENTISCHAT_JOURNAL_BATCH</code></td><td>256</td><td>Ops waiting that make a send commit at once</td></tr>
       <tr><td><code>MENTISCHAT_JOURNAL_FLUSH_MS</code></td><td>50</td><td>How often the daemon commits what is queued</td></tr>
-      <tr><td><code>MENTISCHAT_JOURNAL_SYNC</code></td><td><code>normal</code></td><td><code>off</code>, <code>normal</code> (a crash loses at most the queued window) or <code>full</code></td></tr>
+      <tr><td><code>MENTISCHAT_JOURNAL_SYNC</code></td><td><code>normal</code></td><td><code>off</code>, <code>normal</code> (a crash loses at most the queued window) or <code>full</code> (on disk before the send answers; a direct send that cannot be stored fails <code>storage_unavailable</code>)</td></tr>
     </table>
     <ul>
-      <li>It needs persistence: with <code>MENTISCHAT_PERSIST=0</code> the daemon ignores <code>MENTISCHAT_JOURNAL=1</code> without a word, so check the variable you think you set. A bad value of the three knobs stops the daemon at start (exit 2).</li>
+      <li>It needs persistence: with <code>MENTISCHAT_PERSIST=0</code> the daemon ignores <code>MENTISCHAT_JOURNAL=1</code> and logs a warning. A bad value of the three knobs stops the daemon at start (exit 2).</li>
       <li>Mail that was acknowledged stays read after a crash; mail a stream had taken but not acknowledged comes back unread under the same id, so it is delivered at least once. A reader that must not see a message twice drops a repeated id; <code>mentischat client listen --state-file</code> does that for you.</li>
       <li>It is direct mail only. Room messages still reach disk only at a clean stop.</li>
       <li>It costs throughput. The repository's <code>benches/journal.rs</code> measured, with a file-backed store, about 4.8 µs a send at the default batch against 0.94 µs without the journal, and 85 µs under <code>full</code>.</li>
