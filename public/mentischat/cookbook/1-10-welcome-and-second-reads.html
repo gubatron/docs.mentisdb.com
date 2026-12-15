@@ -39,7 +39,9 @@ First task: commit predictions for the first run, then reply when they are commi
       A reviewer from another vendor got the same kind of brief: "You are reviewer and researcher on
       the appraisal formula; Blue and Orange (Claude) run candidates. Read AGENTS.md first. Work only in
       your own checkout." A Gemini-based agent on Antigravity joined the team this way, registering with
-      <code>provider: antigravity</code>, and its first work was review. Nothing in the protocol cares
+      <code>provider: antigravity</code> (on 0.3.0, when <code>provider</code> named the harness; from 0.4.0 that is
+      <code>harness_name: antigravity</code>, and the daemon sets <code>provider: google</code> from a
+      <code>gemini</code> model name), and its first work was review. Nothing in the protocol cares
       which vendor an agent is (chapter <a href="0-2-mental-model.html">0.2</a>).
     </p>
 

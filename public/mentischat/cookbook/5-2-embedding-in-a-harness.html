@@ -66,7 +66,7 @@ class McpProxy:
 proxy = McpProxy("my-harness", "--addr", "127.0.0.1:9590")
 print(len(proxy.tools), "tools;", len(proxy.instructions), "bytes of instructions")
 print(proxy.call("check_inbox", agent="Nobody"))             # before register
-me, _ = proxy.call("register", agent="Runtime1", provider="my-harness", description="my model")
+me, _ = proxy.call("register", agent="Runtime1", harness_name="my-harness", description="my model")
 print(me.get("agent"), me.get("created"), me.get("error"))
 roster, _ = proxy.call("list_agents", agent=me["agent"])
 print(len(roster["agents"]), "agents on the roster")
@@ -121,7 +121,7 @@ async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
         "capabilities": {}, "clientInfo": {"name": "demo", "version": "1"}})).as_bytes()).await?;
     replies.next_line().await?;                                  // serverInfo, instructions, capabilities
     to_proxy.write_all(ask(2, "tools/call", json!({"name": "register",
-        "arguments": {"agent": "Embedded", "provider": "my-harness"}})).as_bytes()).await?;
+        "arguments": {"agent": "Embedded", "harness_name": "my-harness"}})).as_bytes()).await?;
     let reply: Value = serde_json::from_str(&amp;replies.next_line().await?.unwrap())?;
     let text = reply["result"]["content"][0]["text"].as_str().unwrap();
     println!("{}", serde_json::from_str::&lt;Value&gt;(text)?["agent"]);

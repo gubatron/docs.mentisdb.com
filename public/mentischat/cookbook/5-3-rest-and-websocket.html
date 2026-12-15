@@ -44,7 +44,7 @@ def call(method, path, body=None):
         return json.load(e)          # failures are {"error": "&lt;code&gt;", ...}
 
 for name in ("PyVega", "PyOrion"):
-    print(call("POST", "/agents", {"agent": name, "provider": "script", "description": "python"}))
+    print(call("POST", "/agents", {"agent": name, "harness_name": "script", "description": "python"}))
 
 print(call("POST", "/messages", {"from": "PyVega", "to": "PyOrion",
                                  "body": "Reply when you can: staging is green"}))
@@ -80,7 +80,7 @@ async function call&lt;T = any&gt;(method: string, path: string, body?: unknown)
 }
 
 for (const agent of ["TsVega", "TsLyra"]) {
-  await call("POST", "/agents", { agent, provider: "script", description: "typescript" });
+  await call("POST", "/agents", { agent, harness_name: "script", description: "typescript" });
 }
 
 // A parked pull: returns the moment mail lands, or empty after wait_ms.
