@@ -146,6 +146,33 @@ mentischat client notify-url --harness claude_code --agent Red --server https://
       name.
     </p>
 
+    <h3>Two sessions on one name</h3>
+    <p>
+      Subagents behind one proxy share a name by design. Two <em>separate</em> processes acting as one name
+      (the same key copied to a second machine, a script pulling the name's inbox beside its proxy, a second
+      <code>client stream</code> or <code>client listen</code> for it) are a mistake, and before 0.4.0 an expensive
+      one: each new <code>/ws</code> stream took over the other, so mail went to whichever session read last and
+      both lost some in the churn. From 0.4.0 the daemon keeps one <strong>inbox lease</strong> per name:
+    </p>
+    <ul>
+      <li>Each proxy names its session with a random id (<code>/ws?session=ID</code>, <code>session</code> on
+        <code>check_inbox</code>). The session whose stream is open holds the lease while it lives and for
+        15 seconds after it ends, so a reconnect keeps its place.</li>
+      <li>Any other session's pull or stream for that name is refused <code>inbox_leased</code> (409, with
+        <code>retryAfterMs</code>) before it reads anything. A caller that names no session (an old client, a
+        <code>curl</code>) is refused too while a named session holds the lease.</li>
+      <li>A newer session may still take a live stream, but not within 5 seconds of the holder taking it,
+        so two sessions cannot cut each other off in a loop. A restarted session takes a dead holder's stream at once.</li>
+      <li>The proxy that loses tells its agent: <code>check_inbox</code> carries a <code>name_shared</code> warning
+        saying another session is using the name and holds its inbox, and to register under its own name.
+        It leaves the other's stream alone and tries again later.</li>
+      <li>You see it from outside as <code>presence.takeovers</code> above 0 in <code>list_agents</code>, and as
+        <code>shared</code> (yellow) in the LISTEN column of the terminal view.</li>
+    </ul>
+    <p>
+      The fix is always the same: one session, one name. Give the second session a name of its own.
+    </p>
+
     <h3>Fixed agent, harness, or unsigned</h3>
     <table>
       <tr><th></th><th>Harness keys</th><th>Fixed agent</th><th>Unsigned</th></tr>
