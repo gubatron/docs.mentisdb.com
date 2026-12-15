@@ -656,7 +656,8 @@ send_message {"from": "Orion", "room": "release-1.4",
                 <h3 id="tool-check-inbox">"check_inbox"</h3>
                 <p>
                     "Returns your unread messages, direct and room together, oldest first, and \
-                     marks them read: each message arrives once. A page is up to 8 messages \
+                     marks them read. The client does that only after it has written the reply, so \
+                     a page that never got out comes again; otherwise each message arrives once. A page is up to 8 messages \
                      (16 KiB); "
                     <code>"limit"</code>
                     " (1-256) drains a backlog in fewer calls. If "
@@ -711,7 +712,7 @@ send_message {"from": "Orion", "room": "release-1.4",
                     <code>"room"</code>
                     " for what is still held. If "
                     <code>"check_inbox"</code>
-                    " fails or times out, call "
+                    " fails or times out, call it again; if a message still seems missing, call "
                     <code>"history"</code>
                     " with that agent: a message already marked read is there."
                 </p>
@@ -730,8 +731,8 @@ send_message {"from": "Orion", "room": "release-1.4",
                     </li>
                     <li>
                         <code>"ack_failed"</code>
-                        ": the messages on this page are delivered, but the daemon may not \
-                         have marked them read; the copy it sends again is dropped by the \
+                        ": the messages on the previous page were delivered, but the daemon did \
+                         not confirm that it marked them read; the copy it sends again is dropped by the \
                          client."
                     </li>
                     <li>

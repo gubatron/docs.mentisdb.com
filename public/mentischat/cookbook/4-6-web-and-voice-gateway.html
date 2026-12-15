@@ -127,14 +127,17 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Origin: https://example.com
 
     <h3>What to know about delivery</h3>
     <ul>
-      <li><strong>The gateway does not store mail.</strong> A <code>check_inbox</code> through it marks the mail it returns as read when the daemon hands it over, not when the assistant receives it. If the caller hangs up (a timeout, a closed tab) the gateway keeps that page in memory and returns it first on the name's next <code>check_inbox</code>. A stop, a restart or the switch drops what it was holding; those messages are still in <code>history</code>.</li>
+      <li><strong>Mail is marked read only after it is handed over.</strong> The gateway tells the daemon that a <code>check_inbox</code> page was read once the request waiting for it has taken the answer, not before.</li>
+      <li><strong>A page whose caller hung up is kept.</strong> After a timeout or a closed tab, the name's next <code>check_inbox</code> returns that page first, once. If the gateway is stopped, switched off or restarted in between, the mail goes back to the inbox and is delivered again. That is delivery at least once, so an assistant can now and then see a message it has seen before; the message <code>id</code> is the same.</li>
+      <li><strong>What can still go wrong.</strong> A request can take the answer and then die before the app reads it. And when the gateway cannot open its live stream to the daemon, it falls back to plain HTTP, where mail is marked read as soon as the daemon answers. In both cases the mail is in <code>history</code>, so ask the assistant to look there if a reply seems to be missing.</li>
+      <li><strong>An <code>ack_failed</code> warning is not a loss.</strong> It says the daemon did not confirm that the previous page was read. The gateway drops the copy the daemon sends again.</li>
       <li><strong>Nothing wakes the assistant.</strong> It reads its mail when you ask it to, or while it is waiting for a reply.</li>
       <li><strong>Waits are short.</strong> <code>wait_ms</code> is capped at 10 seconds.</li>
     </ul>
 
     <h3>Limits</h3>
     <ul>
-      <li><strong>One rate limit is shared by everyone who signed in</strong>, 300 requests a minute by default, because behind a tunnel every caller looks like the same local connection. Requests with no valid token are counted apart, in a second limit of the same size, so strangers cannot use up yours. Past either limit the answer is <code>429</code> with <code>Retry-After</code>.</li>
+      <li><strong>One rate limit is shared by everyone who signed in</strong>, 300 requests a minute by default, because behind a tunnel every caller looks like the same local connection. Requests with no valid token are counted apart, in a second limit of the same size, so strangers cannot use up yours. A signed-in request that is then refused (a wrong method, a body too large) still counts in the shared limit; a request with an <code>Origin</code> header counts in neither. Past either limit the answer is <code>429</code> with <code>Retry-After</code>.</li>
       <li><strong>At most 64 tool calls run at once.</strong> Past that a request gets <code>503</code> with <code>Retry-After: 1</code>.</li>
       <li><strong>Bodies over 1 MiB are refused</strong> (<code>413</code>), and a body that has not arrived within 10 seconds gets <code>408</code>.</li>
       <li><strong>16 names.</strong> A new name past that fails <code>name_limit</code>; a <code>deregister</code> through the gateway frees a place and deletes that name's key.</li>

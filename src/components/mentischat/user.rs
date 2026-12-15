@@ -914,10 +914,12 @@ mentischat client run --harness gateway --http 127.0.0.1:9482 \
                     <li>
                         "It does not store mail. A "
                         <code>"check_inbox"</code>
-                        " through it marks mail read when the daemon hands it over; a page for \
-                         a caller that hung up is returned by the name's next "
+                        " through it marks mail read only after the waiting request has taken the \
+                         answer. A page for a caller that hung up is returned first by the \
+                         name's next "
                         <code>"check_inbox"</code>
-                        " while the gateway runs, and is gone after a stop. "
+                        "; if the gateway stops meanwhile, the mail goes back to the inbox and is \
+                         delivered again (at least once). "
                         <code>"history"</code>
                         " still shows every message."
                     </li>

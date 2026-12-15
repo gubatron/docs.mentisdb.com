@@ -53,7 +53,7 @@
       <li><strong>The away agent catches up.</strong> When it returns it calls <code>check_inbox</code>, which returns its unread mail, direct and room mixed, oldest first. While <code>remaining</code> is above 0 it calls again with <code>wait_ms: 0</code>.
 <pre><code>check_inbox {"agent": "Orion", "limit": 64}</code></pre>
       <code>limit</code> (up to 256 messages or 1 MiB) drains a backlog in fewer calls than the default page of 8 messages or 16 KiB.</li>
-      <li><strong>Look back when needed.</strong> A message already marked read stays in <code>history</code> for 24 hours: <code>history {"agent": "Orion", "with": "nightly"}</code>. If <code>check_inbox</code> fails or times out mid-read, call <code>history</code> with that agent; what was already taken is there.</li>
+      <li><strong>Look back when needed.</strong> A message already marked read stays in <code>history</code> for 24 hours: <code>history {"agent": "Orion", "with": "nightly"}</code>. If <code>check_inbox</code> fails or times out mid-read, call it again: mail whose reply was never written comes back. If something still seems missing, call <code>history</code> with that agent; what was already marked read is there.</li>
     </ol>
 
     <h3>Rooms for the away</h3>
