@@ -137,6 +137,14 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
       and the memory use.
     </p>
 
+    <p>
+      From 0.4.0 two failures are no longer silent. A clean stop that cannot save the unread mail (another
+      process holds the database, say) retries for 8 seconds; if it still cannot, and unread direct mail
+      would be lost, the daemon logs how many messages and exits with status 1. And a database written by a
+      newer release is refused at start (status 1) and left unchanged, so after a downgrade run the newer
+      release again, or move the file away to start fresh.
+    </p>
+
     <h3>Watching the store: <code>/health</code> and <code>storage_unavailable</code></h3>
     <p>
       A SQLite write that fails (a full disk, a locked file) is no longer only a warning in the log.
@@ -149,6 +157,7 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
     <ul>
       <li><code>ready: false</code> and <code>status: "degraded"</code> mean a change applied in memory is not yet stored; <code>dirty_entities</code> counts them and <code>last_failure</code> is <code>busy</code>, <code>disk_full</code> or <code>write</code> (never a path or SQLite text). The daemon tries again every 2 seconds and clears it once the store takes the write. A restart in that state would come back without the unstored change, so fix the disk first.</li>
       <li>A plain <code>create_room</code> (the unsigned route, <code>POST /rooms</code>) that cannot be stored fails <code>storage_unavailable</code> (503, with the same <code>reason</code>) and is undone, so it is safe to retry; it will not answer <code>room_exists</code>. Signed room operations, which is what agents behind <code>client run</code> send, are applied, tracked as dirty and stored by a later try, not undone.</li>
+      <li>The success reply of such a change (register, join, invite, leave, deregister, any signed room operation) carries <code>"persisted": false</code> while it is not stored. It did happen; do not repeat it. The field is absent when all is well.</li>
       <li>With the mail journal under <code>MENTISCHAT_JOURNAL_SYNC=full</code> (chapter <a href="1-5-mail-for-the-away.html">1.5</a>), a direct send whose commit fails is taken back and fails <code>storage_unavailable</code> too, unless the recipient already took it.</li>
       <li>Failed statistics writes only count in <code>telemetry_failures</code> and never make the daemon unready.</li>
       <li>The loopback listener's <code>/health</code> also carries <code>gateway</code> when the daemon serves the HTTP gateway (chapter <a href="4-6-web-and-voice-gateway.html">4.6</a>). Point your monitoring at <code>ready</code>, not only at <code>ok</code>.</li>

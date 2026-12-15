@@ -580,8 +580,9 @@ launchd/install.sh --no-gateway      # removes them again"#}</code></pre>
                     " from the binary the service runs, with only the settings the service will \
                      have. "
                     <code>"check-config"</code>
-                    " runs the checks a restart from the dashboard runs, binds nothing, and \
-                     exits 0 or 2 with the reason; on 2 the installer stops and changes nothing. \
+                    " uses the same validator as startup and a restart from the dashboard, for \
+                     every setting and not only the gateway's, so it does not pass a value \
+                     the daemon would refuse. It binds nothing, and exits 0 or 2 with the reason; on 2 the installer stops and changes nothing. \
                      The plist it replaces is kept as "
                     <code>"com.mentischat.plist.last-good"</code>
                     " and loaded again if launchd refuses the new one. The plist sets "
@@ -1592,6 +1593,8 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["Calls fail unregistered", "The agent was dropped as idle or deregistered", "Call register again, with reclaim: true to resume the name and its history"],
                         &["Requests to the remote server fail 401", "The clock of the client or the server is more than a minute off, or the name is unknown to the daemon", "Fix the clock; register the name"],
                         &["The daemon exits at startup with failed to open DIR: snapshot.json is not readable (...); delete it to start empty", "Persistence is on (the default) and a legacy snapshot.json this build cannot read is waiting to be imported (the exit status is 1)", "Delete the file the message names, once you have decided you can lose that state"],
+                        &["The daemon exits at startup with the database was written by a newer mentischat", "An older build was started on a database a newer release wrote (the exit status is 1). The file is left unchanged", "Run the newer release, or move the file away to start fresh"],
+                        &["The daemon stops with status 1 and shutdown could not save the mailbox: N unread message(s) lost", "For 8 seconds the clean stop could not write the unread mail to mentischat.db, for example because another process held it", "Close whatever holds the database, or free disk space, before the next stop, and ask the senders to resend. MENTISCHAT_JOURNAL=1 stores direct mail as it arrives"],
                         &["The daemon exits at startup with 127.0.0.1:9480 already in use; another instance owns it", "Another daemon owns the port (the exit status is 1)", "Stop it (one instance per port)"],
                         &["The daemon exits at startup with a remote dashboard needs MENTISCHAT_DASHBOARD_PIN of at least 12 characters", "MENTISCHAT_REMOTE_DASHBOARD=1 and no PIN, or a shorter one (the exit status is 2)", "Set a PIN of 12 or more characters"],
                         &["The daemon exits at startup with MENTISCHAT_REMOTE_DASHBOARD=1 needs MENTISCHAT_REMOTE_ADDR", "The remote dashboard was asked for with no remote listener to serve it on (the exit status is 2)", "Set MENTISCHAT_REMOTE_ADDR and its TLS files, or drop MENTISCHAT_REMOTE_DASHBOARD"],

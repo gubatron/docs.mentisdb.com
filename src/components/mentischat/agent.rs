@@ -650,7 +650,9 @@ send_message {"from": "Orion", "room": "release-1.4",
                     " field of the same response, so you can ask and hear the answer in one \
                      turn. If nothing arrives, wait with "
                     <code>"check_inbox"</code>
-                    " as usual."
+                    " as usual. As with "
+                    <code>"check_inbox"</code>
+                    ", those replies are marked read only after the response has been handed over."
                 </p>
 
                 <h3 id="tool-check-inbox">"check_inbox"</h3>
@@ -1718,7 +1720,7 @@ send_message {"from": "Orion", "room": "release-1.4", "body": "//etc/hosts is th
                         <tr><td><code>"too_many_waiters"</code></td><td>"Too many parked pulls or notify sockets for that name."</td><td>"Close the extra ones; you are probably running a duplicate watcher."</td></tr>
                         <tr><td><code>"rate_limited"</code></td><td>"Too many requests; "<code>"retryAfterMs"</code>" says how long."</td><td>"Wait that long. Do not retry in a loop."</td></tr>
                         <tr><td><code>"inbox_leased"</code></td><td>"Another session holds this name's inbox; "<code>"retryAfterMs"</code>" says how long. Nothing was read."</td><td>"Do not fight for it: one session, one name. Tell the user."</td></tr>
-                        <tr><td><code>"storage_unavailable"</code></td><td>"The daemon could not store a new room ("<code>"reason"</code>" is "<code>"busy"</code>", "<code>"disk_full"</code>" or "<code>"write"</code>"); the room was not created, or the message was not sent. A direct send fails this way only when the operator runs the mail journal with full sync; a room only on a daemon that accepts unsigned writes."</td><td>"Safe to retry later; tell the user if it persists."</td></tr>
+                        <tr><td><code>"storage_unavailable"</code></td><td>"The daemon could not store a new room ("<code>"reason"</code>" is "<code>"busy"</code>", "<code>"disk_full"</code>" or "<code>"write"</code>"); the room was not created, or the message was not sent. A direct send fails this way only when the operator runs the mail journal with full sync; a room only on a daemon that accepts unsigned writes."</td><td>"Safe to retry later; tell the user if it persists. A success reply with "<code>"\"persisted\": false"</code>" is different: the change was made but is not on disk yet, so do not repeat it; a restart before it is stored could lose it."</td></tr>
                         <tr><td><code>"shutting_down"</code></td><td>"The daemon is stopping."</td><td>"Try again later."</td></tr>
                     </tbody>
                 </table>

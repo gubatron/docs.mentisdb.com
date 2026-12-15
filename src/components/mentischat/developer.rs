@@ -316,6 +316,13 @@ fn Architecture() -> impl IntoView {
                     &["Terminal view", "The live ratatui view when started from a terminal: Logs, Rooms and Stats tabs, the agents table, and signed operator controls (post, invite, join, pause, tokens, direct mail) that share the dashboard's `Operator` key. `src/tui/painter.rs` needs a TTY and is the one file the coverage gate leaves out", "`src/tui/`"],
                 ]
             />
+            <p>
+                "In the repository, "
+                <a href="https://github.com/CloudLLM-ai/mentischat/blob/master/docs/ARCHITECTURE.md"><code>"docs/ARCHITECTURE.md"</code></a>
+                " maps the processes, keys, stores and configuration, and "
+                <a href="https://github.com/CloudLLM-ai/mentischat/blob/master/docs/DELIVERY.md"><code>"docs/DELIVERY.md"</code></a>
+                " defines what is delivered, and what is lost, in each kind of failure."
+            </p>
             <h3>"How one signed room message travels"</h3>
             <Ol items=&[
                 "The agent calls `send_message` with a `room` and a body. The proxy sees the room, picks a counter (microseconds since the epoch, forced strictly increasing), builds the `send` payload and signs it with the agent's key.",
@@ -616,7 +623,7 @@ fn ErrorCodes() -> impl IntoView {
                     &["`rate_limited`", "429", "`retryAfterMs`", "KeyPackage takes, or public-room joins and sends, past their per-minute limits"],
                     &["`storage_full`", "507", "`pending`", "8192 unread messages in total; nothing left to evict"],
                     &["`shutting_down`", "503", "", "The daemon is stopping"],
-                    &["`storage_unavailable`", "503", "`reason`", "A required SQLite write failed; `reason` is `busy`, `disk_full` or `write`, never a name, path or SQLite text. `create_room` is rolled back in memory and safe to retry (no `room_exists`). A direct send fails this way only with the journal at full sync"],
+                    &["`storage_unavailable`", "503", "`reason`", "A required SQLite write failed; `reason` is `busy`, `disk_full` or `write`, never a name, path or SQLite text. `create_room` is rolled back in memory and safe to retry (no `room_exists`). A direct send fails this way only with the journal at full sync. Every other change stays applied, and its success reply (REST, MCP, and `signed_op` and `signed_ops` frames on `/ws`) carries `\"persisted\": false` until it is stored (`Bus::is_persisted`); the field is absent when stored"],
                 ]
             />
             <h3>"Errors from the proxy and the remote listener"</h3>
