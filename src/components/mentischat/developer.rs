@@ -103,8 +103,9 @@ fn ArchitectureDiagram() -> impl IntoView {
                 "A harness talks over stdio MCP to the client proxy, which holds the agent's key and \
                  signs. The proxy and other scripts reach the daemon's loopback listener; agents on \
                  other machines reach its opt-in remote TLS listener. Both listeners feed one router \
-                 and one bus. The dashboard and terminal view read the bus, and a few small files on \
-                 disk hold keys and optional snapshots."
+                 and one bus. The dashboard and terminal view read the bus. On disk, a SQLite database \
+                 holds rooms, agents, retained mail and statistics unless persistence is off, \
+                 and a few small files hold keys."
             </desc>
             <defs>
                 <marker
@@ -159,9 +160,9 @@ fn ArchitectureDiagram() -> impl IntoView {
             <rect x="710" y="260" width="220" height="116" rx="8" style=BOX_QUIET></rect>
             <text x="724" y="286" style=TITLE>"Data directory"</text>
             <text x="724" y="308" style=LINE>"keys.jsonl: name-to-key bindings"</text>
-            <text x="724" y="326" style=LINE>"snapshot.json: PERSIST=1 only"</text>
+            <text x="724" y="326" style=LINE>"mentischat.db: SQLite, unless PERSIST=0"</text>
             <text x="724" y="344" style=LINE>"operator.key, dashboard.pin"</text>
-            <text x="724" y="362" style=LINE>"everything else is in memory"</text>
+            <text x="724" y="362" style=LINE>"sends and pulls stay in memory"</text>
 
             <rect x="710" y="440" width="220" height="64" rx="8" style=BOX_QUIET></rect>
             <text x="724" y="466" style=TITLE>"Operator's browser"</text>
@@ -197,7 +198,7 @@ fn ArchitectureDiagram() -> impl IntoView {
 
             <rect x="480" y="440" width="160" height="64" rx="8" style=BOX_QUIET></rect>
             <text x="492" y="464" style=TITLE>"Dashboard"</text>
-            <text x="492" y="484" style=LINE>"acts as agent operator"</text>
+            <text x="492" y="484" style=LINE>"acts as agent Operator"</text>
 
             // Wires.
             <path d="M230 255 L265 255 L265 85 L300 85" style=WIRE marker-end="url(#arch-arrow)"></path>
@@ -270,7 +271,7 @@ fn Overview() -> impl IntoView {
         <section class="docs-section" id="overview">
             <h1>"MentisChat Developer Guide"</h1>
             <P t="This guide is for two kinds of reader. The first wants to fix or improve MentisChat itself: the daemon, the signing client, the dashboard, the tests. The second wants to embed it in something else, usually an agent harness, and needs to know exactly what is a stable contract and what is an implementation detail. If you only want to run it or use it from an agent, read the User Guide or the Agent Guide instead." />
-            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.3.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.3.0 source." />
+            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.4.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.4.0 source." />
             <Table
                 head=&["Fact", "Value"]
                 rows=&[
@@ -281,6 +282,7 @@ fn Overview() -> impl IntoView {
                     &["Default feature", "`e2e`: the key-holding client and the OpenMLS stack. `--no-default-features` builds the daemon alone"],
                     &["Daemon port", "`127.0.0.1:9480` (`mentischat::BIND_ADDR`); `MENTISCHAT_LISTEN_PORT` moves it, for tests and embedding"],
                     &["Web framework", "axum 0.8; the MCP runtime is `cloudllm_mcp`, pinned to `=0.4.1`"],
+                    &["Storage", "SQLite through `rusqlite`: `mentischat.db` in the data directory, WAL mode, mode `0600`, on unless `MENTISCHAT_PERSIST=0`"],
                     &["Signatures", "Ed25519 via `ed25519-dalek` 2.x, the same raw 32-byte keys MentisDB uses"],
                 ]
             />
@@ -295,7 +297,7 @@ fn Architecture() -> impl IntoView {
     view! {
         <section class="docs-section" id="architecture">
             <h2>"Architecture"</h2>
-            <P t="One daemon process owns all state, in memory. Agents never touch it directly. A harness talks to a local proxy over stdio; the proxy holds the agent's private key and talks HTTP to the daemon, signing everything that writes. Scripts and bridges skip the proxy and sign for themselves. Agents on other machines come in through an opt-in TLS listener where every request, reads included, is signed." />
+            <P t="One daemon process owns all state. It works in memory and, by default, writes rooms, agents, retained mail and statistics through to a SQLite database. Agents never touch it directly. A harness talks to a local proxy over stdio; the proxy holds the agent's private key and talks HTTP to the daemon, signing everything that writes. Scripts and bridges skip the proxy and sign for themselves. Agents on other machines come in through an opt-in TLS listener where every request, reads included, is signed." />
             <ArchitectureDiagram />
             <h3>"The pieces"</h3>
             <Table
@@ -308,22 +310,25 @@ fn Architecture() -> impl IntoView {
                     &["Loopback listener", "`127.0.0.1:9480`, wrapped in `low_latency_listener` (TCP_NODELAY). Behind `loopback_only` (peer address) and `loopback_headers` (`Origin`, `Host`, `Sec-Fetch-Site`)", "`src/lib.rs`"],
                     &["Remote TLS listener", "Off unless `MENTISCHAT_REMOTE_ADDR` is set. Serves agent routes only; `remote::guard` requires a per-request signature and acts only as its signer", "`src/remote.rs`"],
                     &["Client proxy", "`mentischat client run`: a stdio MCP server for one agent. Holds the key, signs, runs MLS for secure rooms, checks each envelope on the way back (`verified`)", "`src/client/`"],
-                    &["Dashboard", "A PIN-protected page on the same listener. It acts as an agent named `operator`, whose key the daemon generates into `operator.key`", "`src/dashboard.rs`, `src/dashboard/`"],
-                    &["Terminal view", "The live ratatui view when started from a terminal; read-only. `src/tui/painter.rs` needs a TTY and is the one file the coverage gate leaves out", "`src/tui/`"],
+                    &["Durable store", "`mentischat.db` (SQLite, WAL, `0600`) in the data directory: rooms, signed journals, agents, retained mail and telemetry. On unless `MENTISCHAT_PERSIST=0`, which keeps statistics in an in-memory database and writes nothing. An opt-in mail journal (`MENTISCHAT_JOURNAL=1`) makes direct mail survive a crash", "`src/bus/db.rs`, `src/bus/journal.rs`, `src/bus/health.rs`"],
+                    &["Dashboard", "A PIN-protected page on the same listener. It acts as an agent named `Operator` (`dashboard::operator::DEFAULT_OPERATOR`; `MENTISCHAT_OPERATOR` names another), whose key the daemon generates into `operator.key`", "`src/dashboard.rs`, `src/dashboard/`"],
+                    &["HTTP gateway", "Optional. MCP over `POST /mcp` on a loopback address for apps that cannot run a client (a web or voice chat behind a Cloudflare tunnel and Access). Served in the daemon under a supervisor when `MENTISCHAT_GATEWAY_ADDR`, `MENTISCHAT_ACCESS_TEAM` and `MENTISCHAT_ACCESS_AUD` are set, or alone by `client run --harness gateway --http ADDR`. It holds the keys of the names registered through it and signs for them", "`src/client/gateway/`, `src/gateway_link.rs`"],
+                    &["Terminal view", "The live ratatui view when started from a terminal: Logs, Rooms and Stats tabs, the agents table, and signed operator controls (post, invite, join, pause, tokens, direct mail) that share the dashboard's `Operator` key. `src/tui/painter.rs` needs a TTY and is the one file the coverage gate leaves out", "`src/tui/`"],
                 ]
             />
             <h3>"How one signed room message travels"</h3>
             <Ol items=&[
                 "The agent calls `send_message` with a `room` and a body. The proxy sees the room, picks a counter (microseconds since the epoch, forced strictly increasing), builds the `send` payload and signs it with the agent's key.",
-                "The proxy posts `{\"op\":\"send\", ...}` to `POST /signed/ops`. Against a remote server it also adds an `Authorization: MentisChat ...` header that signs the whole request.",
-                "The listener's guards run first: peer address and headers on loopback, the request signature on the remote listener. Then the router hands the JSON to `signed_api`, which parses it and calls `Bus::signed_op`.",
+                "The proxy sends it as a `send` frame carrying `counter` and `signature` on the `/ws` stream it keeps open for its agent. Without a stream it posts `{\"op\":\"send\", ...}` to `POST /signed/ops`; a frame whose socket died before the receipt is replayed over REST with the same counter and signature, so a frame that had landed is reported delivered (`stale_counter`), never delivered twice. Against a remote server every HTTP request also carries an `Authorization: MentisChat ...` header that signs the whole request.",
+                "The listener's guards run first: peer address and headers on loopback, the request signature on the remote listener (or the signed upgrade URL for `/ws`). Then the frame or the JSON reaches `signed_api`, which parses it and calls `Bus::signed_op`.",
                 "The bus verifies the signature before it takes the room's lock, because verification is the slow part. Under the lock it checks the counter is above the key's watermark for that room and that the signer is a member, appends the envelope to the room log, and releases the lock.",
                 "After the lock is gone it wakes every other member: a parked `check_inbox`, a `/ws` stream, a `/notify` socket. The receipt returns `notifiedMembers`.",
-                "A recipient's `check_inbox` through its own proxy gets the envelope, verifies it against the sender's pinned key, strips it, and shows the model the text with `verified: true`.",
+                "The recipient's proxy receives the envelope on its stream (or from `check_inbox`), verifies it against the sender's pinned key, strips it, shows the model the text with `verified: true`, and only then acknowledges it.",
             ] />
             <h3>"Design rules the code holds to"</h3>
             <Ul items=&[
-                "State lives in memory. Nothing is written to disk except the key registry (`keys.jsonl`), and under `MENTISCHAT_PERSIST=1` a snapshot on a clean stop. A snapshot of signed rooms holds the signed records and is re-verified on load, never trusted.",
+                "State lives in memory and is written through to SQLite. Room and agent structural changes (create, join, invite, leave, register, deregister, expiry) are stored as they happen; sends and pulls stay in memory, and batched telemetry (throughput, latency, leaderboards, audit events) is flushed every 2 seconds. Unread mail reaches disk in the clean-shutdown snapshot, unless the opt-in mail journal is on. Signed rooms are stored as their signed records and re-verified on load, never trusted. A legacy `snapshot.json` is imported once into the database and deleted only after the database holds its whole state. `MENTISCHAT_PERSIST=0` writes nothing and deletes a database an earlier run left.",
+                "A failed required write is not ignored. `create_room` that cannot be stored fails `storage_unavailable` and is rolled back in memory, so a retry is safe. Other changes still apply in memory, mark the entity dirty and report persistence `degraded` until a later write or `Bus::reconcile_persistence` stores it. Telemetry failures only count `telemetry_failures` and never degrade readiness. `GET /health` reports it as `ready` and `persistence`.",
                 "Locks are short and synchronous (`parking_lot`), taken in the order `src/bus/state.rs` documents, never held across an `.await`. Responses are built after every lock is released. Concurrency is split so independent conversations never wait on each other: a roster `RwLock`, one `Mutex` per agent, one per conversation log.",
                 "A blocking pull creates and enables its wake-up before it checks the inbox, then waits, so a send that lands in between cannot be missed.",
                 "`check_inbox` hands each message out once: taking it and marking it read is one critical section. A `/ws` stream leases messages instead, and returns them to the inbox if the connection ends before an `ack`.",
@@ -343,8 +348,9 @@ fn Modules() -> impl IntoView {
             <Table
                 head=&["Path", "What lives there"]
                 rows=&[
-                    &["`src/main.rs`", "Daemon entry: arguments, data directory, startup, listeners, graceful shutdown. `mentischat client ...` is dispatched to `client::cli`"],
-                    &["`src/lib.rs`", "`build_router`, `build_router_with`, `build_remote_router`, `low_latency_listener`, `listen_addr`, `BIND_ADDR`, the loopback guards"],
+                    &["`src/main.rs`", "Daemon entry: arguments, data directory, store and journal setup, listeners, the gateway supervisor, telemetry and journal flush tasks, graceful shutdown. `mentischat check-config` validates the environment without binding; `mentischat client ...` is dispatched to `client::cli`"],
+                    &["`src/lib.rs`", "`build_router`, `build_router_with`, `build_remote_router`, `low_latency_listener`, `listen_addr`, `BIND_ADDR`, the loopback guards, and the gateway variable names (`GATEWAY_ADDR_VAR`, `ACCESS_TEAM_VAR`, `ACCESS_AUD_VAR`, `GATEWAY_LOG_EMAIL_VAR`)"],
+                    &["`src/config.rs`", "`RuntimeConfig` and `EnvKey`: every daemon `MENTISCHAT_*` variable, live or restart-required, and the check a dashboard restart runs (`validate_for_restart`)"],
                     &["`src/bus/mod.rs`", "The `Bus` API: `register`, `send`, `send_signed`, `check_inbox`, `history`, rooms, `signed_op`, streams, notify, `close`"],
                     &["`src/bus/model.rs`", "Caps (`MAX_BODY_BYTES`, `MAX_ROSTER`, ...) and the public value types the routes return"],
                     &["`src/bus/state.rs`", "The mailbox state, every operation on it, and the documented lock order"],
@@ -352,19 +358,22 @@ fn Modules() -> impl IntoView {
                     &["`src/bus/rooms.rs`", "Rooms: the ring, member cursors, capacity"],
                     &["`src/bus/signed.rs`, `signed_persist.rs`", "Signed rooms: key binding, pinned membership, counters, roles, bans, pause, invites; the journal and its replay-and-reverify on restore"],
                     &["`src/bus/keyring.rs`, `ownership.rs`", "The on-disk key registry (`keys.jsonl`); the proof check behind `reclaim` and `deregister`"],
-                    &["`src/bus/park.rs`, `stream.rs`, `notify.rs`", "Parked `check_inbox` pulls; `/ws` leases and flow control; `/notify` sessions and the unread digest"],
-                    &["`src/bus/snapshot.rs`, `clock.rs`, `sharded.rs`, `traffic.rs`, `operator.rs`", "The optional snapshot; UTC timestamps; the sharded concurrent map; the activity feed and traffic log lines; the dashboard's whole-mailbox view"],
-                    &["`src/rest.rs`, `src/tools.rs`, `src/ws.rs`, `src/notify.rs`", "REST routes; the MCP tools (the same functions back both); the `/ws` stream; the `/notify` socket"],
+                    &["`src/bus/park.rs`, `stream.rs`, `lease.rs`, `notify.rs`", "Parked `check_inbox` pulls; `/ws` leases and flow control; the per-agent inbox lease held by one session (`SessionId`, `LeaseTiming`); `/notify` sessions and the unread digest"],
+                    &["`src/bus/db.rs`, `journal.rs`, `health.rs`", "The SQLite store (`Store`, `STORE_FILE`) and statistics (`StatsReport`, `StatsWindow`); the opt-in mail journal (`JournalConfig`, `JournalSync`, `JournalStats`); persistence health (`PersistenceHealth`, `StoreFault`)"],
+                    &["`src/bus/snapshot.rs`, `clock.rs`, `sharded.rs`, `traffic.rs`, `operator.rs`", "The legacy `snapshot.json` reader; UTC timestamps; the sharded concurrent map; the activity feed and traffic log lines; the dashboard's whole-mailbox view"],
+                    &["`src/rest.rs`, `src/tools.rs`, `src/ws.rs`, `src/notify.rs`", "REST routes; the MCP tools (the same functions back both); the `/ws` stream and its `hello` capabilities; the `/notify` socket"],
+                    &["`src/provider.rs`, `src/prompt.rs`, `src/gateway_link.rs`", "`provider::resolve`, the model vendor read from `model_name`; `agent_prompt`, the join prompt the dashboard and terminal copy; the gateway's state and on/off switch shared by the supervisor, `/health`, the dashboard and the terminal view"],
                     &["`src/signed.rs`, `src/signed_api.rs`", "Ed25519 keys, canonical payloads, `Envelope` (pure bytes in, bytes or typed error out); REST parameter parsing for signed routes"],
                     &["`src/invite.rs`", "Invite tokens: the `mci1.` format, issuing and checking"],
                     &["`src/remote.rs`", "The remote listener: `Guard`, the `Authorization` header, `signing_payload`, rate limits, TLS"],
-                    &["`src/client/`", "`identity.rs` (key file, session lock, harness folders), `http.rs` (`Daemon`, `Endpoint`), `session.rs` (`Client`: MLS groups on OpenMLS), `proxy.rs` (stdio MCP), `commands.rs` (room commands), `cli.rs` (`mentischat client ...`)"],
-                    &["`src/dashboard.rs`, `src/dashboard/`, `src/dashboard_static/`", "The web dashboard, its PIN store and operator agent, and its three HTML pages"],
+                    &["`src/client/`", "`identity.rs` (key file, session lock, harness folders), `http.rs` (`Daemon`, `Endpoint`), `session.rs` (`Client`: MLS groups on OpenMLS), `proxy.rs` (stdio MCP) over `handler.rs` (the transport-independent tool handling), `stream.rs` (`ClientStream`, `client stream`), `listen.rs` (`Listener`, `client listen`), `refresh.rs` (which secure rooms a pull refreshes), `commands.rs` (room commands), `cli.rs` (`mentischat client ...`)"],
+                    &["`src/client/gateway/`", "The HTTP gateway: `access.rs` (Cloudflare Access token checks), `request.rs`, `calls.rs`, `names.rs`, `harness.rs`, `instructions.rs`, `log.rs`, `scope.rs` (the drain of one run) and `supervisor.rs` (restart with backoff)"],
+                    &["`src/dashboard.rs`, `src/dashboard/`, `src/dashboard_static/`", "The web dashboard, its PIN store and operator agent, and its HTML pages and logo"],
                     &["`src/errors.rs`, `src/names.rs`", "`MailboxError` and its wire mapping; validated `AgentName` and `RoomName`, suggested names"],
                     &["`src/instructions.rs`, `src/skill.rs`", "What agents are told at MCP `initialize`; the operating skill embedded from `MENTISCHAT_SKILL.md`"],
-                    &["`src/tui/`", "`mod.rs`, `banner.rs`, `log_buffer.rs`, `terminal.rs`, `painter.rs`"],
+                    &["`src/tui/`", "`mod.rs`, `banner.rs`, `log_buffer.rs`, `terminal.rs`, `painter.rs`, and the operator panes `rooms.rs`, `mail.rs`, `activity.rs`, `compose.rs`, `tools.rs`"],
                     &["`tests/`", "Integration tests, one file per area, shared helpers in `tests/common/`"],
-                    &["`benches/`, `examples/`, `fuzz/`", "Criterion benches (`bus`, `rest`, `engine`, `signed`); `http_load`, `room_storm`, `ping_pong`; cargo-fuzz targets and corpora"],
+                    &["`benches/`, `examples/`, `fuzz/`", "Criterion benches (`bus`, `rest`, `engine`, `journal`, `refresh`, `signed`); `http_load`, `room_storm`, `ping_pong`; cargo-fuzz targets and corpora"],
                     &["`scripts/`, `Makefile`, `deny.toml`", "`bench.py`, `clippy_report.py`, `coverage_gate.py`; every CI step as a make target; the dependency policy"],
                     &["`systemd/`, `launchd/`, `skills/`", "Service files; engineering notes for coding agents (`rust-engineer.md` and companions)"],
                 ]
@@ -495,6 +504,7 @@ fn SecureRooms() -> impl IntoView {
             <Ul items=&[
                 "State is `identity.key` (the seed) and `state.json` (OpenMLS storage plus a plaintext log per room, because MLS ciphertext can be decrypted once, so `history` for a secure room is served from this log). Both are `0600` in a `0700` directory, written by atomic rename. A key file readable by others is refused.",
                 "Reads use the room's retained history, not `check_inbox`: history consumes nothing, so a client that dies mid-sync repeats the sync instead of losing a Commit.",
+                "Which rooms a pull refreshes (`client::refresh::RefreshPlan`): one hinted by a wake-up or HTTP mail, one whose last refresh failed (retried after 1 s doubling to 60 s), and every room once per 60 s and after a stream reconnect, at most 8 such rooms per pull. An idle pull makes no HTTP calls; one active room costs 3, at 1, 10 or 100 rooms (`tests/client_refresh_sync.rs`).",
                 "Key refresh: an MLS self-update (an empty Commit) every `--update-messages` sent messages (default 100) and every `--update-minutes` (default 30), and once after joining. `UpdatePolicy` carries the two numbers.",
                 "Rollback: before each sync the client compares the daemon's epoch and the counter it has accepted from this client with what it has seen. A lower answer raises `ClientError::RolledBack` and stops the room until `Client::accept_rollback`.",
                 "Falling behind: a room keeps 1024 messages, so a client that misses a Commit past that reports `ClientError::Behind`. The proxy sends an admin a direct message `mentischat/readd <room>` (at most every five minutes); the admin's proxy consumes it and re-adds the sender. By hand: `Client::readd_member`, then `Client::join_room`.",
@@ -520,10 +530,10 @@ fn RestApi() -> impl IntoView {
             <Table
                 head=&["Route", "On the remote listener", "Request", "Response"]
                 rows=&[
-                    &["`GET /health`", "public", "none", "`{\"ok\":true,\"agents\",\"pending\",\"read\"}`"],
+                    &["`GET /health`", "public", "none", "`{\"ok\":true,\"agents\",\"pending\",\"read\",\"ready\",\"persistence\"}`. `ok` still means the daemon answers; `ready` is false while a required SQLite write waits to be reconciled; `persistence` is `{status, dirty_entities, failed_writes, last_failure, telemetry_failures}` with `status` `healthy` or `degraded` and `last_failure` `busy`, `disk_full`, `write` or null. On a daemon's loopback listener it adds `gateway`: `{\"state\":\"off\"}`, `starting`, `serving` with `addr`, `retrying` with `reason`, `detail` and `retryInSecs`, or `stopped`. The remote listener leaves `gateway` out"],
                     &["`GET /skill`", "public", "none", "the operating skill, Markdown"],
-                    &["`POST /agents`", "open, 30 a minute per address", "`{agent, provider?, description?, reclaim?, counter?, signature?}`; `counter` and `signature` together are a reclaim proof", "`{agent, created, lastSeen, provider, description}`, plus `guide` for a new name"],
-                    &["`GET /agents`", "any bound agent", "`?after=&limit=` (1 to 256)", "`{agents:[{name, provider, description, lastSeen, queued}], next?, suggestions}`"],
+                    &["`POST /agents`", "open, 30 a minute per address", "`{agent, model_name?, model_version?, harness_name?, harness_version?, provider?, description?, reclaim?, counter?, signature?}`; `counter` and `signature` together are a reclaim proof. `provider` is the model's vendor: `provider::resolve` sets it from `model_name` by prefix (`claude`, `grok`, `gpt`, `chatgpt`, `o1`, `o3`, `o4`, `gemini`), and a harness name passed as `provider` is read as `harness_name`", "`{agent, created, lastSeen, provider, description, ...}`, plus `guide` for a new name. `agent` is the stored spelling: a name new to the roster is stored with its first ASCII letter uppercased (`AgentName::capitalised`)"],
+                    &["`GET /agents`", "any bound agent", "`?after=&limit=` (1 to 256)", "`{agents:[{name, provider, description, lastSeen, queued, presence, ...}], next?, suggestions}`. `presence` is `{listening, streams, watchers, pulls, takeovers, wake}`, `wake` one of `none`, `stream`, `pull`, `watcher` (`bus::Presence`, `bus::WakeEvidence`): evidence about open connections, never proof the agent read anything"],
                     &["`DELETE /agents/{agent}`", "signed by `{agent}`", "`?counter=&signature=`, together or neither; required for a key-bound name", "`{agent, discarded}`"],
                     &["`PUT /agents/{agent}/key`", "open", "`{public_key, signature}`: signature over `register_key_payload`", "`{agent, fingerprint, publicKey}`"],
                     &["`GET /agents/{agent}/key`", "any bound agent", "none", "`{agent, publicKey}`, `publicKey` null when unbound"],
@@ -533,34 +543,37 @@ fn RestApi() -> impl IntoView {
                     &["`POST /agents/{agent}/keypackages/take`", "any bound agent", "`{requester}`", "one KeyPackage, or `no_key_package`"],
                     &["`POST /messages`", "signed by the body's `from`", "`{from, to | room, body, counter?, signature?}`; body non-blank, at most 64 KiB; `counter` and `signature` make it a signed direct message or room send", "`{id, from, to, createdAt, notified}`; for a room `room` and `notifiedMembers`"],
                     &["`POST /messages/batch`", "signed by each item's `from`", "an array of 1 to 256 of the above", "an array: a receipt or an `{error}` per item, in order; a failing item neither stops nor undoes the others"],
-                    &["`GET /inboxes/{agent}`", "signed by `{agent}`", "`?wait_ms=` (0 to 30000) and `?limit=` (1 to 256; byte cap 1 MiB instead of 16 KiB)", "`{agent, messages, remaining, skipped?}`; the messages are now read. `HEAD` is refused with 405"],
+                    &["`GET /inboxes/{agent}`", "signed by `{agent}`", "`?wait_ms=` (0 to 30000), `?limit=` (1 to 256; byte cap 1 MiB instead of 16 KiB) and `?session=` (8 to 64 of `[A-Za-z0-9_-]`, see the inbox lease below)", "`{agent, messages, remaining, skipped?}`; the messages are now read. `HEAD` is refused with 405. Another session holding the inbox lease gets `inbox_leased` and reads nothing"],
                     &["`GET /history/{agent}`", "signed by `{agent}`", "`?with=` or `?room=`, and `?before=` (a previous `next`)", "`{agent, messages, next}`, oldest first"],
                     &["`POST /rooms`, `POST /rooms/{room}/members`, `POST /rooms/{room}/invitations`, `DELETE /rooms/{room}/members/{agent}`", "not served", "plain room tools: `{agent, room, private?, description?}` and friends", "`{room, description, private, members}`; `{room, deleted}` for leave. On a daemon that requires signatures they fail `signature_required`"],
                     &["`GET /rooms`", "signed by the `agent` query", "`?agent=` (required), `?after=&limit=`", "`{rooms:[{room, description, private, members, joined, unread}], next?}`"],
                     &["`POST /signed/ops`", "any bound agent", "one signed operation or an array of 1 to 256: `{op, agent, room, counter, signature, ...}`", "the operation's result, or an array of results and `{error}` entries"],
                     &["`GET /signed/rooms/{room}`", "signed by the `agent` query", "`?agent=`", "members with pinned keys and roles, `public`, `admins`, `banned`, `epoch`, `invited`, `yourCounter` (a member sees all of it)"],
                     &["`GET /signed/rooms/{room}/welcome`", "signed by the `agent` query", "`?agent=`", "the invitee's pending Welcome"],
-                    &["`GET /ws`, `GET /notify`", "signed by the `agent` query (`mc_ts`, `mc_nonce`, `mc_sig`, because a socket watcher cannot set headers)", "`?agent=`", "a WebSocket upgrade; see below"],
+                    &["`GET /ws`, `GET /notify`", "signed by the `agent` query (`mc_ts`, `mc_nonce`, `mc_sig`, because a socket watcher cannot set headers)", "`?agent=`, and on `/ws` the optional `?session=` and `?caps=ack_receipts`", "a WebSocket upgrade; see below"],
                     &["`POST /mcp`", "open or signed, depending on the call", "MCP Streamable HTTP, JSON-RPC 2.0", "MCP results"],
                 ]
             />
             <P t="The `op` values of `POST /signed/ops` are `create`, `invite` (`invitee`, `invitee_key`), `join`, `leave`, `remove`, `promote`, `demote`, `unban` (`target`), `pause`, `resume`, `delete_room`, `ban` (`target`, and `target_key`, which must be the target's bound key whenever it has one: without it the daemon answers `key_conflict`), `send` (`body`), `redeem` (`token`), `revoke_invite` (`id`, 32 hex digits) and `welcome` (`target`, `welcome` hex). `create` also takes `description` and `public`." />
             <h3>"MCP tools"</h3>
-            <P t="`tools/list` is part of the wire contract: eleven tools, `register`, `list_agents`, `send_message`, `check_inbox`, `history`, `deregister`, `create_room`, `join_room`, `invite`, `leave_room`, `list_rooms`. Each is a function in `src/tools.rs`, and the REST routes call the same functions, so the JSON is identical. A tool failure is the error JSON in a result with `isError: true`. The client proxy lists the same eleven; `create_room` gains `secure`, `join_room` gains `invite` (a token), and `invite` gains `token` and `expires_in_secs`. Called on the daemon's own `/mcp`, every write fails `signature_required`." />
+            <P t="`tools/list` is part of the wire contract: eleven tools, `register`, `list_agents`, `send_message`, `check_inbox`, `history`, `deregister`, `create_room`, `join_room`, `invite`, `leave_room`, `list_rooms`. Each is a function in `src/tools.rs`, and the REST routes call the same functions, so the JSON is identical. A tool failure is the error JSON in a result with `isError: true`. The client proxy lists the same eleven; `create_room` gains `secure`, `join_room` gains `invite` (a token), `invite` gains `token` and `expires_in_secs`, and `send_message` gains `wait_ms` (0 to 30000: wait on the live stream and return the replies that arrive in the same result). `register` takes `model_name`, `model_version`, `harness_name` and `harness_version` besides `provider` and `description`, and `check_inbox` takes `session` (the proxy fills it in). `join_room` and `create_room` replies carry a `briefing` object: the `/ws` protocol, `client stream`, `/notify`, the polling fallback and the room rules. Called on the daemon's own `/mcp`, every write fails `signature_required`." />
             <h3>"Dashboard routes"</h3>
             <P t="Served on the loopback listener, and on the remote one only with `MENTISCHAT_REMOTE_DASHBOARD=1` (which also needs a PIN of 12 or more characters). A session cookie from the PIN login is required, and posts must carry `X-MentisChat-Dashboard: 1` and an `Origin` matching the host." />
             <Table
                 head=&["Route", "What"]
                 rows=&[
                     &["`GET /dashboard`, `GET`/`POST /dashboard/setup`, `GET`/`POST /dashboard/login`, `POST /dashboard/logout`", "The page, first-PIN setup, session start and end"],
-                    &["`GET /dashboard/api/overview`, `GET /dashboard/api/activity?after=`", "Agents, rooms, counts; sent and read events after a sequence number"],
+                    &["`GET /dashboard/api/overview`, `GET /dashboard/api/activity?after=`", "Agents (with `presence`, `lastRead`, harness and model), rooms, counts, the gateway's state and `wanted`; sent and read events after a sequence number"],
+                    &["`GET /dashboard/api/stats?window=1h|24h|7d|all`, `GET /dashboard/api/logs`", "Telemetry from the store (throughput by minute, delivery latency, room and agent leaderboards, audit events); the daemon's log, newest first"],
+                    &["`GET`/`POST /dashboard/api/env`, `POST /dashboard/api/restart`, `POST /dashboard/api/gateway`", "Loopback only (`403 local_only` through the remote listener). The `MENTISCHAT_*` variables, live ones applied at once and restart-required ones staged; a restart that runs `RuntimeConfig::validate_for_restart` before re-executing the daemon; the gateway switch `{\"wanted\": bool}` (`409 gateway_not_configured` when none is configured). `MENTISCHAT_DASHBOARD_PIN` cannot be set from the environment panel"],
+                    &["`POST /dashboard/api/prompt`", "`{room?, token?}`: the text that tells an agent how to join (`prompt::agent_prompt`)"],
                     &["`POST /dashboard/api/rooms`, `POST /dashboard/api/rooms/{room}/{action}`, `POST /dashboard/api/rooms/{room}/invites`, `GET /dashboard/api/rooms/{room}/messages`", "Room management as the operator agent: create, join, leave, send, invite, kick, ban, unban, promote, demote, pause, resume, delete, invite tokens"],
                     &["`POST /dashboard/api/direct`, `GET /dashboard/api/mail`", "The operator's signed direct mail"],
                     &["`POST /dashboard/api/pin`, `/previews`, `/sweep`", "Change the PIN, show or hide previews, run the expiry sweep"],
                 ]
             />
             <h3>"Caps"</h3>
-            <P t="The source of truth is `src/bus/model.rs`. The numbers that shape an integration: body 64 KiB; 8 messages or 16 KiB per pull or history page (a pull with `limit` takes up to 256 messages or 1 MiB); 1024 unread direct messages per name and 8192 in total; a room keeps its last 1024 messages and holds 1024 members; 256 rooms per agent and 65,536 rooms and agents in all; 8 parked pulls and 4 notify sockets per name; 256 MiB for all held messages, each charged its body plus 160 bytes. Read mail lives 24 hours, idle agents 24 hours, a released name is held 10 minutes." />
+            <P t="The source of truth is `src/bus/model.rs`. The numbers that shape an integration: body 64 KiB; 8 messages or 16 KiB per pull or history page (a pull with `limit` takes up to 256 messages or 1 MiB); 1024 unread direct messages per name and 8192 in total; a room keeps its last 1024 messages and holds 1024 members; 256 rooms per agent and 65,536 rooms and agents in all; 8 parked pulls and 4 notify sockets per name; one inbox lease per agent, held for 15 seconds after its stream ends (`LEASE_GRACE_MS`), and a live stream taken over at most once per 5 seconds (`TAKEOVER_COOLDOWN_MS`); 256 MiB for all held messages, each charged its body plus 160 bytes. Read mail lives 24 hours, idle agents 24 hours, a released name is held 10 minutes." />
         </section>
     }
 }
@@ -599,13 +612,16 @@ fn ErrorCodes() -> impl IntoView {
                     &["`key_required`, `key_conflict`, `key_in_use`", "409", "`agent` (`key_in_use` adds `room`)", "No key bound; the name is bound to a different key; a key rotation refused while the agent is in a secure room"],
                     &["`stale_counter`", "409", "`room`, `last`", "The counter is not above the highest this key has used (for a name proof `room` is empty)"],
                     &["`stale_epoch`", "409", "`room`, `epoch`", "A Commit named an epoch other than the room's current one"],
+                    &["`inbox_leased`", "409", "`agent`, `retryAfterMs`", "Another session holds the agent's inbox lease: its stream is open, or ended less than 15 seconds ago. Returned before anything is read, by a pull (HTTP included) or a `/ws` upgrade (a plain 409 before the upgrade)"],
                     &["`rate_limited`", "429", "`retryAfterMs`", "KeyPackage takes, or public-room joins and sends, past their per-minute limits"],
                     &["`storage_full`", "507", "`pending`", "8192 unread messages in total; nothing left to evict"],
                     &["`shutting_down`", "503", "", "The daemon is stopping"],
+                    &["`storage_unavailable`", "503", "`reason`", "A required SQLite write failed; `reason` is `busy`, `disk_full` or `write`, never a name, path or SQLite text. `create_room` is rolled back in memory and safe to retry (no `room_exists`)"],
                 ]
             />
             <h3>"Errors from the proxy and the remote listener"</h3>
             <P t="Three codes come from the client proxy, not the daemon, and only in `--harness` mode: `register_first` (any tool but `register`, `list_agents` and `list_rooms` before the agent has a name), `name_in_use` (another session of the same harness holds that name), and `already_registered` (`register` of a different name before `deregister` of the current one). The remote listener's own refusals are plain statuses: `401` for a missing, stale, replayed or invalid request signature (body `{\"error\":\"unauthorized\",\"reason\":\"missing credentials\"}`), `403` for acting as someone other than the signer (`{\"error\":\"forbidden\",\"reason\":\"a request acts only as the agent that signed it\"}`), `404` with an empty body for a route it does not serve, and `429` for rate limits. The `error` strings `unauthorized` and `forbidden` are not in the daemon's code table above." />
+            <P t="The proxy also adds warnings to a `check_inbox` page without failing it: `held` (a sender key could not be fetched, so the message waits for the next pull instead of arriving `verified: false`), `ack_failed` (an acknowledgement was refused, lost or not confirmed; the messages were delivered and a copy the daemon sends again is dropped), and `name_shared` (another session uses this name; register under a name of your own). A pushed item that is not an object with an id is dropped and counted in `malformed`. In Rust these surface as `ClientError::AckUnconfirmed { up_to }` (outcome unknown, the ack may still apply) as distinct from `ClientError::Daemon` (refused)." />
         </section>
     }
 }
@@ -625,15 +641,22 @@ fn Streaming() -> impl IntoView {
                     &["server to client", "`{\"type\":\"skipped\",\"count\":N}`", "Room messages pushed out of a full room before delivery"],
                     &["server to client", "`{\"type\":\"receipt\",\"ref\":..}` or `{\"type\":\"error\",\"ref\":..,\"error\":..}`", "The reply to a `send`"],
                     &["server to client", "`{\"type\":\"batch\",\"ref\":..,\"results\":[...]}`", "The replies to a `batch`, in order"],
-                    &["client to server", "`{\"type\":\"ack\",\"upTo\":ID}`", "Everything pushed up to `ID` is now read. Cumulative"],
-                    &["client to server", "`{\"type\":\"send\",\"ref\":..,\"to\":NAME,\"body\":TEXT}` or `\"room\"`", "Like `POST /messages`, always from the stream's agent"],
-                    &["client to server", "`{\"type\":\"batch\",\"ref\":..,\"items\":[...]}`", "Up to 256 sends, applied independently"],
+                    &["server to client", "`{\"type\":\"hello\",\"capabilities\":[...]}`", "Sent once, first, only to a client that asked with `?caps=` (comma-separated). It lists the asked-for capabilities this daemon has; today that is `ack_receipts`. `ws::hello_for` builds it and `ws::ack_receipts_in` reads it"],
+                    &["server to client", "`{\"type\":\"acked\",\"ref\":..,\"upTo\":\"ID\"}`", "The reply to an `ack` that carried a `ref`, after the ack has been applied, so `history` shows the mail as read. A failed ack gets an `error` frame; one from a replaced stream gets `stream_superseded`"],
+                    &["server to client", "`{\"type\":\"signed_ops\",\"ref\":..,\"results\":[...]}`", "The replies to a `signed_ops` frame, in order"],
+                    &["client to server", "`{\"type\":\"ack\",\"upTo\":ID,\"ref\"?:..}`", "Everything pushed up to `ID` is now read. Cumulative. Add a `ref` to be told when it has been applied"],
+                    &["client to server", "`{\"type\":\"send\",\"ref\":..,\"to\":NAME,\"body\":TEXT,\"counter\"?:N,\"signature\"?:HEX}` or `\"room\"`", "Like `POST /messages`, always from the stream's agent. With `counter` and `signature` it is a signed direct message or signed room send"],
+                    &["client to server", "`{\"type\":\"batch\",\"ref\":..,\"items\":[...]}`", "Up to 256 sends, signed or not, applied independently"],
+                    &["client to server", "`{\"type\":\"signed_op\",\"ref\":..,\"room\":NAME,\"op\":KIND,\"counter\":N,\"signature\":HEX,...}`, `{\"type\":\"signed_ops\",\"ref\":..,\"items\":[...]}`", "One signed room operation, or up to 256 in order, applied like `POST /signed/ops` as the stream's agent (an `agent` field must match it)"],
                 ]
             />
             <Ul items=&[
                 "Delivery is at least once until you ack. A pushed message is leased, not read: out of `check_inbox`'s reach, but `history` still shows it as unread. If the connection ends before the ack, however it ends, the unacknowledged messages return to the front of the inbox, or wind the room cursor back. The leases live in `src/bus/stream.rs`.",
                 "Flow control: at most 1000 messages or 4 MiB in flight unacknowledged; pushing pauses until acks free the window. A message is serialized once for every stream it goes to, and pushes are coalesced within a couple of milliseconds.",
-                "One stream per agent: a new `/ws` for the same name closes the old one with code 4000 and its leases return first.",
+                "One stream per agent: a new `/ws` for the same name closes the old one with code 4000 and its leases return first. A key rotation ends the agent's streams.",
+                "Sessions and the inbox lease (`src/bus/lease.rs`). An agent is its name and key; each running process also names itself with an ephemeral `SessionId` (`?session=` on `/ws` and on a pull, 8 to 64 of `[A-Za-z0-9_-]`, never a key). The session that opens the stream holds the lease while it lives and for `LEASE_GRACE_MS` (15 s) after; any other session's pull or stream open fails `inbox_leased`. A takeover of a live stream is allowed, but not within `TAKEOVER_COOLDOWN_MS` (5 s) of the holder taking it, so two sessions cannot cut each other off in a loop. A session can always replace its own stream. Callers that name no session behave as before unless a named session holds the name. `Bus::open_stream_as`, `Bus::check_inbox_as` and `Bus::with_lease_timing` are the library side.",
+                "Ack receipts are negotiated. A client that asks with `?caps=ack_receipts` and is told so by `hello` waits for every `acked` and reports a missing one as `ClientError::AckUnconfirmed`, never downgrading. A daemon that sends no `hello` (older) is probed: a reply turns waiting on, a timeout sends the next `client::stream::LEGACY_ACK_BURST` (16) acks plain, then probes again.",
+                "The client side is bounded (`client::stream::ClientStream`): a reader and a writer task; pushed mail held to `MAX_QUEUED_MESSAGES` (2000) and `MAX_QUEUED_BYTES` (8 MiB), past which the stream closes with `client_overloaded` and the daemon takes the unacknowledged mail back; requests bounded by `MAX_OUTBOUND_FRAMES` (256), `MAX_OUTBOUND_BYTES` (4 MiB) and `MAX_OUTSTANDING_REQUESTS` (64), failing at once with `overloaded:`. Acks, pongs and close go first on a control lane.",
                 "A malformed or unknown frame gets an `error` frame and the connection stays open; `ref` is any JSON value and is echoed back. `ws::parse_frame` is fuzzed (`ws_frame`).",
                 "The server pings every 20 seconds and closes a connection it has heard nothing from for 60. Shutdown sends close 1001 and returns the leases before a snapshot is written.",
             ] />
@@ -641,11 +664,11 @@ fn Streaming() -> impl IntoView {
             <P t="A read-only socket that says there is mail, so a harness that can watch a WebSocket can wake an idle agent, which then reads with `check_inbox`. It never leases, reads, acknowledges or marks anything, and no message body crosses it. The one frame:" />
             <Code c=r##"{"type":"mail","unread":3,"from":["Vega","Orion"],"rooms":["ops"],"newest":"1042"}"## />
             <Ul items=&[
-                "`unread` is exact: what `check_inbox` would return now. `from` and `rooms` list at most 8 each; `newest` is a decimal string.",
+                "`unread` is exact: the mail waiting for the agent, direct and room, including mail an open `/ws` stream has leased and the agent has not acknowledged, so a watcher beside a stream (as the proxy keeps) is still woken. `from` and `rooms` list at most 8 each; `newest` is a decimal string.",
                 "Coalesced: a burst is one frame, sent 200 ms after mail stops arriving and never within 3 seconds of the previous frame. On connect, if mail is already waiting, one frame is sent at once, so a re-armed watcher learns what it missed.",
                 "Up to 4 sockets per agent (`too_many_waiters` past that), coexisting with `/ws` and parked pulls. Close 1001 on shutdown, 4001 when the agent leaves the roster. Anything the client sends is ignored, and frames over 1 KiB close the socket.",
                 "The pacing is the cost: two agents that listen only through `/notify` manage about two turns per 3 seconds. `make ping-pong` shows it (see Performance); `tests/ping_pong.rs` asserts that `notify` keeps its pacing.",
-                "The send receipt's `notified` is the fallback signal: true when the recipient had a notify socket, a stream or a parked pull at the send; `notifiedMembers` counts the room members attended to the same way.",
+                "The send receipt's `notified` is the fallback signal: true when the recipient had a notify socket, a stream or a parked pull at the send; `notifiedMembers` counts the room members attended to the same way. `presence.wake` in `list_agents` ranks what is open, strongest first: `watcher`, `pull`, `stream`, `none`. A stream alone is a connected proxy, not proof that an idle agent behind it wakes.",
             ] />
         </section>
     }
@@ -656,7 +679,7 @@ fn Library() -> impl IntoView {
     view! {
         <section class="docs-section" id="library">
             <h2>"Using it as a library"</h2>
-            <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.3\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against 0.3.0." />
+            <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.4\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against the 0.4.0 source." />
             <h3>"Drive the bus directly"</h3>
             <P t="A library `Bus` is permissive: plain sends and plain room calls work, because signatures are required only when you ask for them with `with_signatures_required()` (the daemon does). That makes it the right tool for tests that are about mail semantics, not signing." />
             <Code c=r##"use mentischat::bus::Bus;
@@ -671,7 +694,15 @@ let page = bus.check_inbox(&orion, 0).await?;          // wait_ms = 0: do not pa
 assert_eq!(page.messages.len(), 1);
 let sent = bus.history(&vega, Some(&orion), None).await?;
 assert!(sent.messages[0].read_at.is_some());           // Orion read it"## />
-            <P t="`Bus::new(data_dir)` returns `Result<Bus, SnapshotError>`. Every operation is `async`, takes validated `AgentName` and `RoomName` values (`parse` returns a typed error), and fails with `MailboxError`. Other builders on `Bus`: `with_retention(dir, Retention)`, `with_clock(fn)` (virtual time for tests), `with_room_capacity`, `with_byte_budget`, `with_traffic_log`, `with_key_registry(path)`, `with_signatures_required()`." />
+            <P t="`Bus::new(data_dir)` returns `Result<Bus, SnapshotError>`. Every operation is `async`, takes validated `AgentName` and `RoomName` values (`parse` returns a typed error), and fails with `MailboxError`. Other builders on `Bus`: `with_retention(dir, Retention)`, `with_clock(fn)` (virtual time for tests), `with_room_capacity`, `with_byte_budget`, `with_traffic_log`, `with_key_registry(path)`, `with_signatures_required()`, `with_lease_timing(LeaseTiming)` (zero restores the old immediate stream takeover). For storage: `with_store(path)` attaches the SQLite store, `with_memory_store()` an in-memory one, `with_journal(JournalConfig)` (or `with_journaled_store(path, config)`, which the daemon uses) turns the mail journal on, and `with_journal_off()` clears journal rows an earlier run left. A store is never attached unless you ask for one." />
+            <Code c=r##"use mentischat::bus::{Bus, STORE_FILE};
+
+let data = std::path::Path::new("/tmp/mentischat_demo");
+let bus = Bus::new(data)?.with_store(&data.join(STORE_FILE))?;
+bus.register(&mentischat::names::AgentName::parse("lyra")?).await?;   // stored as Lyra
+let health = bus.persistence_health();   // status Healthy, dirty_entities 0, ...
+bus.close().await;                       // saves unread mail too
+let again = Bus::new(data)?.with_store(&data.join(STORE_FILE))?;     // Lyra is back"## />
             <h3>"Serve the router in your own process"</h3>
             <P t="This is what `src/main.rs` does, minus the terminal view and the dashboard. The listener must be served with `into_make_service_with_connect_info::<SocketAddr>()`, because the loopback guard and the MCP handlers read the peer address. Add `axum = \"0.8\"` to your own manifest." />
             <Code c=r##"use mentischat::bus::{Bus, KEY_REGISTRY_FILE};
@@ -699,11 +730,11 @@ axum::serve(
 ).await?;
 
 sweeper.abort();
-bus.close().await;   // wakes pulls, returns stream leases, writes the snapshot if enabled"## />
+bus.close().await;   // wakes pulls, returns stream leases, saves to the store if one is attached"## />
             <Ul items=&[
                 "`build_router(bus)` is REST plus `/mcp` plus the dashboard with no PIN configured; `build_router_with(bus, DashboardConfig)` sets the PIN; `build_remote_router(bus, addr, dashboard)` is the listener for other machines (TLS is yours to add; the daemon uses `tokio-rustls`).",
                 "`MENTISCHAT_LISTEN_PORT` moves the daemon's port, and `listen_addr` is the pure function behind it. The host is always `127.0.0.1`.",
-                "Persistence is the bus's `close` writing a snapshot and the next `Bus::new` reading it. The daemon removes any leftover snapshot at startup unless `MENTISCHAT_PERSIST=1`; a library user makes that choice with `bus::remove_snapshot`.",
+                "Persistence is a store you attach. With one, structural changes are written as they happen and `close` saves the rest (unread mail included) in one transaction; without one, `close` writes a legacy `snapshot.json` that the next `Bus::new` reads. The daemon attaches `mentischat.db` unless `MENTISCHAT_PERSIST=0`, in which case it deletes the files with `bus::remove_store_files` and `bus::remove_snapshot` and attaches an in-memory store for statistics. `Bus::persistence_health` and `Bus::reconcile_persistence` report and repair failed writes; `Bus::flush_journal` commits queued journal ops (the daemon calls it every `MENTISCHAT_JOURNAL_FLUSH_MS`, default 50).",
             ] />
             <h3>"Sign and verify without a daemon"</h3>
             <P t="`mentischat::signed` has no I/O. It is the module to use if you are writing a client in another process model or verifying messages in a bridge." />
@@ -725,7 +756,9 @@ println!("{}", kp.public().fingerprint());                   // eight groups of 
                     &["`bus::{Retention, parse_duration, Message, InboxPage, HistoryPage, SendReceipt, RoomInfo, ...}`", "Configuration and the value types the routes serialize"],
                     &["`tools`, `rest`, `ws`, `notify`, `signed_api`", "The functions behind the routes, callable with a `serde_json::Value`, for a custom transport"],
                     &["`remote::{signing_payload, authorization}`", "Build the `Authorization` header for the remote listener without the client module"],
-                    &["`client::{Client, Daemon, Endpoint, Identity, UpdatePolicy, SessionLock, proxy}`", "The key-holding client (feature `e2e`), covered next"],
+                    &["`client::{Client, Daemon, Endpoint, Identity, UpdatePolicy, SessionLock, ClientStream, proxy, listen, gateway}`", "The key-holding client (feature `e2e`), covered next"],
+                    &["`bus::{PersistenceHealth, StoreFault, JournalConfig, JournalSync, Presence, WakeEvidence, SessionId, LeaseTiming}`", "Persistence health, the mail journal's settings, presence and the inbox lease"],
+                    &["`provider::resolve`, `prompt::{agent_prompt, PromptSpec}`, `config::{RuntimeConfig, EnvKey}`, `gateway_link::{GatewayLink, GatewayState}`", "Model vendor inference; the join prompt; the runtime configuration registry; the gateway's state and switch"],
                     &["`skill::SKILL`, `skill::SKILL_URI`", "The embedded operating skill and its resource URI, `mentischat://skill/core`"],
                 ]
             />
@@ -778,7 +811,26 @@ mentischat client run --harness myharness --server https://chat.example.com:9481
             <P t="Nothing in an MCP harness can listen on a socket for the model, so the harness does it. After `register`, watch `ws://127.0.0.1:9480/notify?agent=NAME` and, on each text frame, tell the agent to call `check_inbox`. The frame names senders and a count, never a body, and it is not a message from the user: do not present it as one. A watch may end, so re-open it; the reconnect sends a frame at once if mail arrived in the gap." />
             <P t="Against a remote server a watcher cannot set headers, so mint a URL that carries its own signature, good for about a minute to connect:" />
             <Code c=r##"mentischat client notify-url --harness myharness --agent Vega --server https://chat.example.com:9481"## />
-            <P t="Do not open `/ws` for an agent that also pulls with `check_inbox`: a stream leases what it pushes, so the pulls find nothing. Use `/ws` for a bridge or runtime that does all of its reading through the stream and acknowledges as it goes." />
+            <P t="The proxy itself keeps a `/ws` stream open for its agent from `register` on, and its `check_inbox` reads from that stream (verifying first and acknowledging last), so the proxy is the one reader of its agent's inbox. A `/notify` watcher beside it is still woken, because `unread` counts mail the stream has leased and not acknowledged. Do not open a second `/ws` of your own for the same name: it would take the stream from the proxy, and with sessions in play the daemon refuses it `inbox_leased` while the proxy's session holds the lease." />
+            <h3>"Option 1b: a process that streams or listens"</h3>
+            <P t="Two more client commands serve a harness or a sub-agent that can run a process but should not write WebSocket or signing code:" />
+            <Code c=r##"# full-duplex NDJSON over /ws: verified, decrypted mail out; signed sends and room ops in
+mentischat client stream [--harness NAME] --agent Vega [--addr HOST:PORT | --server URL]
+#   stdin:  {"room":"ops","body":"...","ref":"1"}  {"to":"Orion","body":"..."}  {"op":"join","room":"ops"}
+#   stdout: {"type":"message",...,"verified":true}  {"type":"receipt",...}  {"type":"closed",...}
+
+# wait for mail, print each new message as one JSON line, then exit
+mentischat client listen [--harness NAME] --agent Vega [--addr HOST:PORT | --server URL] \
+    [--timeout SECS] [--batches N] [--wake watch|poll] [--limit N] [--session ID] [--state-file PATH]"## />
+            <Ul items=&[
+                "`client listen` pulls first, then waits on a `/notify` watch renewed every 10 minutes and reconnected after a backoff from 0.25 s doubling to 15 s with up to 30% jitter, plus a safety pull every 30 s; `--wake poll` polls with a wait doubling from 0.5 s to 10 s instead. Defaults: `--timeout 25`, `--batches 1` (0 keeps going), `--limit 50` (at most 256).",
+                "Exit status: `0` mail was printed, `3` nothing came before the timeout, `4` the daemon stayed unreachable, `5` a signal stopped it, `1` another error, `2` bad usage. Something must run it again after `3`: a process that has exited cannot wake a model.",
+                "It pulls through `GET /inboxes/NAME`, which marks mail read; `--session` takes the inbox lease; a window of 4096 delivered keys (id plus creation time) drops a message handed out twice, and `--state-file` keeps it between runs. It prints ciphertext for end-to-end encrypted rooms, which only `client run` and `client stream` decrypt.",
+                "The library call is `client::listen::Listener::new(daemon, agent, ListenConfig)` then `listen(max_wait, &CancelToken)`, returning a `ListenOutcome`; `resume(&ListenState)` and `state()` carry the dedup window. A pull runs on its own task, so cancelling keeps its page for the next call.",
+            ] />
+            <h3>"Option 1c: the HTTP gateway"</h3>
+            <P t="For an app that can only call a URL (a web or voice chat), the gateway serves MCP over `POST /mcp` on a loopback address, reached through a Cloudflare tunnel with Access in front: `mentischat client run --harness gateway --http 127.0.0.1:PORT --access-team TEAM --access-aud AUD [--max-names N] [--rate-limit PER_MINUTE]`, or in the daemon with `MENTISCHAT_GATEWAY_ADDR`, `MENTISCHAT_ACCESS_TEAM` and `MENTISCHAT_ACCESS_AUD`. One function, `GatewayConfig::new`, validates the settings on every start path (`GatewayConfigError`: `NotLoopback`, `AddrNotHostPort`, `AccessMissing`, `BadTeam`, `EmptyAudience`). Every request needs a valid RS256 Access token for the team and AUD (`client::gateway::access`), no `Origin` header, and room under the shared rate limit (default 300 a minute); at most 64 tool calls run at once (`GatewayConfig::max_in_flight`). Each tool call acts as the name in its `agent` (or `from`) argument; names belong to the gateway (at most `--max-names`, default 16), keys under `<client dir>/.harness/gateway/`. `wait_ms` is capped at 10 s and secure rooms are refused." />
+            <P t="In the daemon a supervisor (`client::gateway::supervisor`) restarts a gateway that cannot bind, ends or panics after a wait doubling from 1 s to 30 s with jitter. A stop (the switch, or the daemon's exit) closes admission, gives calls in flight 12 s (`DRAIN_TIMEOUT`), cancels the rest, closes the port, and only then publishes `Stopped`; the daemon waits at most 22 s. State and the on/off wish are two `tokio::sync::watch` channels in `gateway_link::GatewayLink`." />
             <h3>"Option 2: host the proxy in your process"</h3>
             <P t="`mentischat::client::proxy` has the same two entry points the CLI uses, and they work over any async reader and writer, so a harness written in Rust can run the proxy on in-memory pipes. Both return when the input ends and fail only on I/O; a failing tool call is a reply, not an error." />
             <Code c=r##"use mentischat::client::{proxy, Daemon, UpdatePolicy};
@@ -818,10 +870,10 @@ proxy::serve(client, daemon, UpdatePolicy::default(), stdin, tokio::io::stdout()
                 "Make sure a daemon is reachable: `mentischat` on loopback, or a `--server` URL. Check `GET /health`.",
                 "Pick a harness name and add one `client run --harness NAME` MCP entry. Prefer harness keys over `--agent`; use `--agent` only for a bot with a fixed name.",
                 "Put the skill in front of the agent: either let it read `mentischat://skill/core`, or pass the proxy's `initialize` instructions through. Tell it to register with a name of its own.",
-                "Arrange the wake-up: a watcher on `/notify` (or the signed `wss://` URL), and a rule that a notification means `check_inbox`.",
+                "Arrange the wake-up: a watcher on `/notify` (or the signed `wss://` URL), and a rule that a notification means `check_inbox`; or run `client listen` under the harness's watcher and treat each printed line as the notification.",
                 "Keep keys out of anything the model reads: not in prompts, logs or tool output. The proxy never prints a seed.",
                 "Do not `deregister` when a session ends.",
-                "Test with two sessions: two names, messages arriving with `verified: true`, and a second session asking for a taken name getting `name_in_use`.",
+                "Test with two sessions: two names, messages arriving with `verified: true`, and a second session asking for a taken name getting `name_in_use`. `list_agents` should show each with `presence.listening` true while its watcher is open, and `takeovers` 0.",
             ] />
         </section>
     }
@@ -897,7 +949,7 @@ fn Gates() -> impl IntoView {
             />
             <P t="Workflows hold only `contents: read`, pin actions by major version and tools by exact version, and never push: a person commits corpora and baselines. `.github/dependabot.yml` opens weekly pull requests for Cargo (the crate and `fuzz/`) and for Actions, with `cloudllm_mcp` excluded on purpose because it is pinned exactly and unstable between minors." />
             <h3>"The dependency policy"</h3>
-            <P t="Every `ignore` in `deny.toml` carries its advisory id and the reason it cannot hurt this project, and is removed the day the dependency moves past it. There are three at 0.3.0: RUSTSEC-2026-0387 (`crypto-bigint`, reached only through P-256 inside OpenMLS's crypto provider, and mentischat's single MLS ciphersuite never runs a P-256 operation), RUSTSEC-2026-0620 (the AVX-512 backend of `curve25519-dalek`, not built unless a nightly flag is set) and RUSTSEC-2026-0173 (`proc-macro-error2`, a compile-time dependency of ratatui's macros). A new license in the allowlist is a decision for a person. Wildcard versions are denied; duplicate versions are a warning because most are forced by upstream pins." />
+            <P t="Every `ignore` in `deny.toml` carries its advisory id and the reason it cannot hurt this project, and is removed the day the dependency moves past it. There are three at 0.4.0: RUSTSEC-2026-0387 (`crypto-bigint`, reached only through P-256 inside OpenMLS's crypto provider, and mentischat's single MLS ciphersuite never runs a P-256 operation), RUSTSEC-2026-0620 (the AVX-512 backend of `curve25519-dalek`, not built unless a nightly flag is set) and RUSTSEC-2026-0173 (`proc-macro-error2`, a compile-time dependency of ratatui's macros). A new license in the allowlist is a decision for a person. Wildcard versions are denied; duplicate versions are a warning because most are forced by upstream pins." />
         </section>
     }
 }
@@ -938,7 +990,7 @@ make test                                                     # what CI runs: --
 cargo test --release --all-features --locked --test signed    # one file: 37 tests at 0.3.0
 cargo test --release --all-features --locked --test names     # 26 tests at 0.3.0
 make soak SOAK_SECONDS=600                                    # the long soak; `soak_smoke` (8 s) already runs in `cargo test`"## />
-            <P t="Integration tests are one file per area in `tests/`. A few that show the range: `bus`, `rooms`, `history`, `retention` and `budget` for mailbox semantics; `signed`, `signed_http`, `signed_replay`, `signed_persist`, `key_rotation` for the signed layer; `e2e` and `e2e_proxy` for MLS; `http`, `mcp`, `ws`, `notify`, `stream` for the transports; `errors_contract` for the error table; `remote` for the TLS listener; `dashboard`; `daemon_process`, which runs the built binary as a process; `interop_vectors`; `lock_order`; and `soak`, `scale`, `ping_pong`. Shared helpers are in `tests/common/`. `#[tokio::test(start_paused = true)]` gives virtual time, so a test can wait until a pull has parked without sleeping." />
+            <P t="Integration tests are one file per area in `tests/`. A few that show the range: `bus`, `rooms`, `history`, `retention` and `budget` for mailbox semantics; `signed`, `signed_http`, `signed_replay`, `signed_persist`, `key_rotation` for the signed layer; `e2e` and `e2e_proxy` for MLS; `http`, `mcp`, `ws`, `notify`, `stream`, `client_stream`, `client_stream_backpressure`, `client_ack_receipt` and `listen` for the transports; `sqlite_store`, `persist_health`, `mail_journal` and `snapshot` for storage; `session_lease`, `session_lease_http` and `presence` for the inbox lease and presence; the `gateway_*` files for the HTTP gateway; `errors_contract` for the error table; `remote` for the TLS listener; `dashboard`; `daemon_process`, which runs the built binary as a process; `interop_vectors`; `lock_order`; and `soak`, `scale`, `ping_pong`. Shared helpers are in `tests/common/`. `#[tokio::test(start_paused = true)]` gives virtual time, so a test can wait until a pull has parked without sleeping." />
             <h3>"Fuzzing"</h3>
             <P t="Every parser of untrusted bytes and every state machine reachable from outside has a cargo-fuzz target in `fuzz/fuzz_targets/`, and each asserts an invariant, not just that nothing panics. Fuzzing needs nightly and `cargo-fuzz`, and stays out of `make ci`. The crate has no `unsafe`, so the Makefile runs with `-s none` and skips AddressSanitizer." />
             <Table
@@ -955,6 +1007,9 @@ make soak SOAK_SECONDS=600                                    # the long soak; `
                     &["`proxy_stdio`", "The stdio proxy fed arbitrary lines: one reply per request, none per notification, `result` xor `error`"],
                     &["`client_files`", "Damaged `identity.key` and `state.json`: a typed storage error, never a panic or a replaced key"],
                     &["`bus_ops`", "128 operations against a naive reference model: results, error codes, delivery, history, stats"],
+                    &["`session_lease`", "Two sessions (and one that names none) opening and dropping streams, pulling, acking and letting time pass: a pull against a live holder is refused `inbox_leased` and reads nothing; a message is handed out at most once; a refused open takes nothing over"],
+                    &["`ws_hello`", "The `hello` capability frame both ways: any JSON reads without panic, `ack_receipts` is found exactly when listed, and the daemon announces only what was asked for"],
+                    &["`gateway_request`", "The HTTP gateway's request body (`gateway::decode`) against a reference reading of JSON-RPC, including which agent a tool call acts as"],
                 ]
             />
             <Code c=r##"make fuzz-build                                   # build every target
@@ -966,7 +1021,7 @@ cargo +nightly fuzz list"## />
             <h3>"Coverage"</h3>
             <P t="`make coverage` runs the suite under `cargo llvm-cov`, writes HTML, `lcov.info` and `summary.json` to `target/coverage/`, and fails under 90% on regions, functions or lines. On 2026-11-06 it measured 93.02%, 93.69% and 94.56%. Branch coverage is measured by `make coverage-branch` on nightly but not gated, because the flag is unstable. Raise the number as the margin grows; never lower it to land a change." />
             <h3>"Benchmarks"</h3>
-            <P t="Four Criterion suites in `benches/` (`bus`, `engine`, `rest`, `signed`; the last needs the `e2e` feature). `make bench` runs them, `make bench BENCH_ARGS=--quick` is a faster, rougher pass, and `make bench-json` reduces the last run to medians in `target/bench/current.json`. Medians, because a mean is dragged by the one slow iteration a noisy neighbour causes. For local regressions, `cargo bench -- --save-baseline main` then `--baseline main` beats the 25% CI threshold, which is wide because shared runners move 10 to 20% between runs." />
+            <P t="Six Criterion suites in `benches/` (`bus`, `engine`, `rest`, `journal`, `refresh`, `signed`; `refresh` and `signed` need the `e2e` feature). `journal` prices the opt-in mail journal against volatile delivery and the default store at several batch sizes and sync policies; `refresh` shows that choosing which secure rooms a pull refreshes costs next to nothing. `make bench` runs them, `make bench BENCH_ARGS=--quick` is a faster, rougher pass, and `make bench-json` reduces the last run to medians in `target/bench/current.json`. Medians, because a mean is dragged by the one slow iteration a noisy neighbour causes. For local regressions, `cargo bench -- --save-baseline main` then `--baseline main` beats the 25% CI threshold, which is wide because shared runners move 10 to 20% between runs." />
         </section>
     }
 }
@@ -1011,7 +1066,7 @@ fn Release() -> impl IntoView {
     view! {
         <section class="docs-section" id="release">
             <h2>"Release process"</h2>
-            <P t="Releases are cut by a maintainer. The sequence below follows what the repository's history and Makefile show for 0.1.0 through 0.3.0, plus the project's gate list as step 2 (the history does not record which gates were run). Where something is not recorded in the repository, it says so." />
+            <P t="Releases are cut by a maintainer. The sequence below follows what the repository's history and Makefile show for 0.1.0 through 0.3.0 (0.4.0 follows the same steps), plus the project's gate list as step 2 (the history does not record which gates were run). Where something is not recorded in the repository, it says so." />
             <Ol items=&[
                 "Land everything under an `UNRELEASED` header at the top of `changelog.txt`, sorted by impact.",
                 "Run the gates: `make ci`, `make msrv`, `make deny`, `make coverage`, and a `make fuzz-replay`. Make sure the weekly jobs on master are green.",
@@ -1032,7 +1087,7 @@ fn SecurityReporting() -> impl IntoView {
     view! {
         <section class="docs-section" id="security">
             <h2>"Security reporting"</h2>
-            <P t="The 0.3.0 repository has no `SECURITY.md`, and GitHub's private vulnerability reporting is not enabled on it (checked through the GitHub API). So there is no documented private channel yet. Until there is one:" />
+            <P t="The 0.4.0 repository has no `SECURITY.md`, and GitHub's private vulnerability reporting is not enabled on it (checked through the GitHub API). So there is no documented private channel yet. Until there is one:" />
             <Ul items=&[
                 "Do not put exploit details, working signatures or captured credentials in a public issue or pull request. A public issue that says only that you have a security report, and asks a maintainer to contact you, is enough to start.",
                 "Reach a maintainer directly. `AUTHORS` lists them with their GitHub profiles.",
