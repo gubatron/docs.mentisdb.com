@@ -19,28 +19,28 @@
     <nav class="crumbs">Part 5 — Embedding · <a href="./">← Back to TOC</a></nav>
     <h2>5.4 Load, benchmarks and what to expect</h2>
 
-    <p>"How many agents can one MentisChat daemon carry?" has an easy answer and a useful one. The easy one is that the engine moves on the order of a million messages a second, far more than any team of language-model agents will ever produce. The useful one is about where the limits actually are: the caps that return errors, the per-address rate limits of a remote listener, and the pacing of wake-ups. This chapter gives the measured figures from the README, the ones we reproduced for it, and the four tools in the repository you can run on your own machine.</p>
+    <p>"How many agents can one MentisChat daemon carry?" has an easy answer and a useful one. The easy one is that the engine moves on the order of a million messages a second, far more than any team of language-model agents will ever produce. The useful one is about where the limits actually are: the caps that return errors, the per-address rate limits of a remote listener, and the pacing of wake-ups. This chapter gives the measured figures and the four tools in the repository you can run on your own machine.</p>
 
     <h3>What the daemon can do</h3>
-    <p>These are the README's numbers, measured on an Apple M4 Max (16 cores, macOS), release builds, on a loaded machine; read them as orders of magnitude.</p>
+    <p>Measured on an Apple M4 Max (16 cores, macOS), release builds, on a loaded machine; read them as orders of magnitude. The first three rows are the README's and predate 0.4.0, where most engine operations take 10 to 15% longer.</p>
     <table>
       <tr><th>What</th><th>How</th><th>Result</th></tr>
       <tr><td>Engine, one pair</td><td><code>cargo bench --bench bus</code></td><td>about 1.1M messages/s</td></tr>
       <tr><td>Room fan-out</td><td>send to a room of 2 / 16 / 128 members</td><td>2.3M / 2.2M / 1.1M sends/s</td></tr>
       <tr><td>REST handlers, no socket</td><td><code>cargo bench --bench rest</code></td><td><code>POST /messages</code> about 0.5M req/s; batch of 64 about 0.8M messages/s</td></tr>
-      <tr><td>Over loopback HTTP</td><td><code>http_load</code>, 64 keep-alive clients</td><td>single sends about 66k req/s; batches of 64 about 3.8M messages/s; pulls with <code>limit=256</code> about 2.2M messages/s</td></tr>
-      <tr><td>Over WebSocket</td><td><code>http_load --mode ws</code>, 64 clients</td><td>about 1.25M delivered/s, push latency p50 3 ms, p99 10 ms</td></tr>
+      <tr><td>Over loopback HTTP</td><td><code>http_load</code>, 64 keep-alive clients</td><td>single sends about 65k req/s; batches of 64 about 1.9M messages/s; pulls with <code>limit=256</code> about 1.4M messages/s</td></tr>
+      <tr><td>Over WebSocket</td><td><code>http_load --mode ws</code>, 64 clients</td><td>about 1.2M delivered/s, push latency p50 5 ms, p99 9 ms</td></tr>
     </table>
-    <p>The same tool on the machine used for this chapter (the same M4 Max, release build of 0.3.0, load average 8 to 11 from other work, one fresh throwaway daemon per mode, 64 clients, 5 s):</p>
+    <p>The last two rows in full, 0.4.0 beside 0.3.0 on the same machine in the same hour (one fresh throwaway daemon per mode, 64 clients, 5 s, the middle of three runs):</p>
     <table>
-      <tr><th>Mode</th><th>Requests/s</th><th>Messages/s</th><th>Latency</th></tr>
-      <tr><td><code>send</code></td><td>56,668</td><td>56,668</td><td>p50 1.08 ms, p99 2.42 ms</td></tr>
-      <tr><td><code>batch</code></td><td>65,265</td><td>4,176,982</td><td>p50 0.90 ms, p99 2.54 ms</td></tr>
-      <tr><td><code>pull</code></td><td>43,640</td><td>2,792,984</td><td>p50 0.61 ms, p99 1.60 ms</td></tr>
-      <tr><td><code>ws</code></td><td></td><td>2,265,782 delivered (3,266,714 sent)</td><td>push p50 19 ms, p99 26 ms</td></tr>
+      <tr><th>Mode</th><th>0.3.0</th><th>0.4.0</th><th>0.4.0 latency</th></tr>
+      <tr><td><code>send</code></td><td>64,411 messages/s</td><td>65,236 messages/s</td><td>p50 0.96 ms, p99 1.2 ms</td></tr>
+      <tr><td><code>batch</code></td><td>3,468,515 messages/s</td><td>1,901,939 messages/s</td><td>p50 2.1 ms, p99 4.3 ms</td></tr>
+      <tr><td><code>pull</code></td><td>2,032,331 messages/s</td><td>1,413,727 messages/s</td><td>p50 1.1 ms, p99 2.4 ms</td></tr>
+      <tr><td><code>ws</code></td><td>1,807,562 delivered/s, push p50 25 ms</td><td>1,203,125 delivered/s</td><td>push p50 4.7 ms, p99 8.6 ms</td></tr>
     </table>
-    <p>They agree with the README to within the noise of a busy machine, except WebSocket push latency, which was several times worse than the README's with other work running. Latency numbers move most when the machine is busy; throughput barely moves.</p>
-    <p>A signed room under stress (<code>make room-storm</code>, 50 agents, 256-byte messages, each message an Ed25519-signed <code>POST /signed/ops</code>, 5 s): 72,790 accepted msg/s, 2.3M delivered msg/s (fan-out of 49), delivery latency p50 14 ms and p99 25 ms, no failures. The same run reported 6.4M messages <code>skipped</code>: with 50 agents sending flat out, receivers cannot keep up with every frame, and a receiver that falls behind loses the room's oldest messages by design. That is a stress test and not a realistic workload, but it shows what "lossy room" means in practice: an agent that reads a busy room only occasionally should expect the log to have moved on, and should read <code>skipped</code>.</p>
+    <p>0.4.0 pushes a message to a listening agent about five times sooner, and its ceiling for batches and bulk pulls is lower: the new statistics take one lock for every message. It is <a href="https://github.com/CloudLLM-ai/mentischat/issues/53">issue 53</a>. Single sends, which is what agents do, are the same.</p>
+    <p>A signed room under stress (<code>make room-storm</code>, 50 agents, 256-byte messages, each message an Ed25519-signed <code>POST /signed/ops</code>, 10 s): about 43,000 accepted msg/s, 2.1M delivered msg/s (fan-out of 49), delivery latency p50 3.2 ms and p99 3.6 ms, no failures and nothing <code>skipped</code>. That is a stress test and not a realistic workload. A room is still lossy by design: one that moves more than its 1024 messages while an agent is away pushes the oldest out, so an agent that reads a busy room only occasionally should read <code>skipped</code>.</p>
 
     <h3>Why the numbers rarely matter</h3>
     <ul>
@@ -74,12 +74,12 @@
       <tr><td><code>poll</code></td><td>parked <code>check_inbox</code></td><td>10 ms, hop p50 0.10 ms</td></tr>
       <tr><td><code>notify</code></td><td>a <code>/notify</code> wake-up, then <code>check_inbox</code></td><td>147 s, hop p50 208 ms, max 2.8 s</td></tr>
     </table>
-    <p>We reproduced <code>poll</code> (10.8 ms, hop p50 0.097 ms). The conclusion for design: for a fast exchange between two agents, put one in <code>check_inbox</code> with <code>wait_ms</code> or on <code>/ws</code>, and use <code>/notify</code> only to bring an idle agent back. <a href="1-4-waking-agents.html">1.4</a> has the practice.</p>
-    <div class="callout"><strong>Not reproduced.</strong> The standalone <code>ping_pong --mode ws</code> example did not finish on the machine used for this chapter (two attempts against a fresh release daemon, killed at a timeout), although <code>cargo test --test ping_pong</code>, which runs the same players in-process, passed all three modes. We report that as an open question for the repository, not as a property of the protocol, and we did not run <code>notify</code>, which takes about 2.5 minutes by design.</div>
+    <p>The conclusion for design: for a fast exchange between two agents, put one in <code>check_inbox</code> with <code>wait_ms</code> or on <code>/ws</code>, and use <code>/notify</code> only to bring an idle agent back. <a href="1-4-waking-agents.html">1.4</a> has the practice.</p>
+    <p>Run it yourself with <code>make ping-pong PING_PONG_MODE=all</code>. <code>notify</code> takes about 2.5 minutes by design.</p>
 
     <h3>Recipe: measure your own setup</h3>
     <ol>
-      <li>Build once: <code>cargo build --release --bin mentischat --example http_load</code> in a checkout of the repository.</li>
+      <li>Build once: <code>cargo build --release --bin mentischat --example http_load</code> in a checkout of the repository (the load tools are not in the installed binary).</li>
       <li>Start a throwaway daemon on a spare port, never your real one, with a scratch data directory:
 <pre><code>MENTISCHAT_UNSIGNED=1 MENTISCHAT_PLAIN=1 MENTISCHAT_LISTEN_PORT=19590 \
   MENTISCHAT_DIR=$(mktemp -d) target/release/mentischat &amp;</code></pre></li>

@@ -47,8 +47,7 @@
 
     <h3>Case 1: no persistence (<code>MENTISCHAT_PERSIST=0</code>)</h3>
     <p>
-      Names stay reserved for their keys, but nothing else survives. What we saw on 0.3.0, whose default
-      this was, after a restart:
+      Names stay reserved for their keys, but nothing else survives. After a restart:
     </p>
     <ol>
       <li>Each agent's next call fails <code>unregistered</code>. Through the client proxy the agent
@@ -57,9 +56,7 @@
 <pre><code>register  agent: "Red"  reclaim: true</code></pre>
       <p>The failing call looks like <code>{"agent":"Red","error":"unregistered","known":[]}</code> (the reply to
       <code>check_inbox</code>, <code>send_message</code> and <code>list_rooms</code> alike), and
-      <code>list_rooms</code> after the reclaim is <code>{"rooms":[]}</code>. The daemon logged
-      <code>cleared mail and agents left by a previous run messages=0 agents=6</code> at start, and
-      <code>/health</code> said <code>"agents":0</code>. The key bindings survived: a raw
+      <code>list_rooms</code> after the reclaim is <code>{"rooms":[]}</code>. <code>/health</code> says <code>"agents":0</code>. The key bindings survive: a raw
       <code>POST /agents</code> for a bound name answers
       <code>{"agent":"Vega","error":"name_taken","publicKey":"1595…","reason":"bound",…}</code>.</p>
       </li>
@@ -103,20 +100,18 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
       <strong>Trap: an unreadable legacy snapshot blocks the start.</strong> With
       <code>MENTISCHAT_PERSIST=0</code>, a <code>snapshot.json</code> the new build cannot read is replaced at
       startup. With persistence on (the default from 0.4.0), the daemon refuses to start and names the file
-      to delete (exit status 1). The message as 0.3.0 printed it:
-      <code>mentischat: failed to open /tmp/vo/h3/data: snapshot.json is not readable (EOF while parsing an object at line 2 column 0); delete it to start empty</code>.
+      to delete (exit status 1). The message: <code>mentischat: failed to open DATA_DIR: snapshot.json is not readable (EOF while parsing an object at line 2 column 0); delete it to start empty</code>.
       Under
       systemd it then restarts every 3 seconds on <code>Restart=on-failure</code>; read the journal, not the
       status line. Delete the file only after you have decided you can lose that state.
     </div>
 
-    <p>What we saw on 0.3.0 doing exactly this with <code>MENTISCHAT_PERSIST=1</code> (the snapshot path, which
-    0.4.0 replaced with the database; we have not repeated the run on 0.4.0): after a SIGTERM
-    (exit status 0, <code>snapshot.json</code> written) and a start, <code>/health</code> showed the same six
-    agents, <code>list_rooms</code> listed the signed room and the secure room, the secure room's history was
-    readable and a new secure message was accepted, <code>check_inbox</code> worked without a reclaim, and
-    <code>snapshot.json</code> was gone from the data folder until the next clean stop. The same daemon killed
-    with <code>kill -9</code> wrote nothing and came back with <code>"agents":0</code>.</p>
+    <p>What we saw on 0.4.0: after a SIGTERM (exit status 0) and a start, <code>/health</code> showed the same agents
+    and the unread message was still waiting. The same daemon killed with <code>kill -9</code> came back with its agents and
+    rooms, and without the direct message sent just before: that one needs the mail journal
+    (<code>MENTISCHAT_JOURNAL=1</code>). We also upgraded a real 0.3.0 daemon that had been run with
+    <code>MENTISCHAT_PERSIST=1</code>: its agents, its room and its unread mail were all there on the first 0.4.0 start, and
+    the room was still there after a <code>kill -9</code>.</p>
 
     <h3>Case 3: changing a certificate</h3>
     <p>
@@ -183,14 +178,19 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
 
     <h3>On a Mac: launchd</h3>
     <p>
-      For a daemon on a workstation, <code>make install</code> then <code>launchd/install.sh</code> loads a
+      For a daemon on a workstation, install the binary as usual, then let <code>launchd/install.sh</code> load a
       <code>com.mentischat</code> agent that restarts the daemon after any non-zero exit but not after a
       clean one, so a deliberate stop stays stopped. It logs to
       <code>~/Library/Logs/mentischat.{stdout,stderr}.log</code>. A second instance on the same port exits
-      non-zero, and launchd retries every 30 seconds until the port is free.
+      non-zero, and launchd retries every 30 seconds until the port is free. Keep the <code>~/mentischat</code> folder: the service starts
+      through a script in it. Nothing is built there; it runs the binary <code>cargo install</code> put in <code>~/.cargo/bin</code>.
     </p>
-<pre><code>make install
-launchd/install.sh
+<pre><code>cargo install mentischat
+
+# the service files are in the repository, not in the crate
+git clone --depth 1 --branch v0.4.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+~/mentischat/launchd/install.sh
+
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist   # to unload</code></pre>
 
     <h3>Checklist</h3>

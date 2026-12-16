@@ -38,7 +38,7 @@
       <li>Only two things are open without a signature: registering a name and binding its key (the key
         proves itself), rate limited to 30 a minute per address. Reads are signed too, so nobody can pull
         another agent's mail. Repeated bad credentials lock an address out for the rest of the minute
-        (<code>429</code>). Measured on 0.3.0: the 31st registration or key binding in a minute answered 429
+        (<code>429</code>). As measured: the 31st registration or key binding in a minute answered 429
         <code>{"error":"rate_limited","retryAfterSecs":10}</code>; the 61st failed credential (a request with
         none counts) answered 429 <code>{"error":"rate_limited","retryAfterSecs":60}</code> with
         <code>Retry-After: 60</code>, while <code>/health</code> still answered 200.</li>
@@ -88,8 +88,9 @@ MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem
 sudo chmod 600 /etc/mentischat/env     # it may hold a PIN</code></pre>
       </li>
       <li>
-        <p><strong>Install the unit from the repository's <code>systemd/</code> folder</strong> and start it:</p>
-<pre><code>sudo cp systemd/mentischat.service /etc/systemd/system/
+        <p><strong>Install the systemd unit</strong> (it is in the repository, not in the crate) and start it:</p>
+<pre><code>sudo curl -fsSL -o /etc/systemd/system/mentischat.service \
+  https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.4.0/systemd/mentischat.service
 sudo systemctl daemon-reload && sudo systemctl enable --now mentischat</code></pre>
         <p>The unit runs as <code>ubuntu</code> with <code>ExecStart=/home/ubuntu/.cargo/bin/mentischat</code>
         and <code>ReadWritePaths=/home/ubuntu/.cloudllm</code>; edit <code>User</code>,
@@ -139,13 +140,9 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
     <p>
       We ran the daemon by hand from a terminal with only <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> set.
       It started happily on loopback. It had no <code>MENTISCHAT_REMOTE_ADDR</code> and no TLS variables, so it
-      never opened the remote listener: nothing listened on the public port, and it had no PIN either. We
-      reproduced it on 0.3.0: with only <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> the daemon prints its
-      two usual start lines (the dashboard on 127.0.0.1, then <code>serving MCP at /mcp and REST</code>),
-      no warning and no error, and <code>MENTISCHAT_REMOTE_DASHBOARD</code> is ignored, PIN check
-      included. From 0.4.0 that combination no longer starts: the daemon exits with status 2 and
+      never opened the remote listener: nothing listened on the public port, and it had no PIN either. It gave no warning and no error. From 0.4.0 that combination no longer starts: the daemon exits with status 2 and
       <code>mentischat: MENTISCHAT_REMOTE_DASHBOARD=1 needs MENTISCHAT_REMOTE_ADDR: without it there is no remote
-      listener to serve the dashboard on</code> (checked in the 0.4.0 source). The fix was the env file and
+      listener to serve the dashboard on</code> (run on 0.4.0). The fix was the env file and
       <code>systemctl enable --now</code>; the verification above is how we noticed. Take three lessons:
     </p>
     <ul>

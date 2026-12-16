@@ -108,7 +108,7 @@ MENTISCHAT_JOURNAL_SYNC=full MENTISCHAT_JOURNAL=1 mentischat   # fsync, commit o
       <li>It needs persistence: with <code>MENTISCHAT_PERSIST=0</code> the daemon ignores <code>MENTISCHAT_JOURNAL=1</code> and logs a warning. A bad value of the three knobs stops the daemon at start (exit 2).</li>
       <li>Mail that was acknowledged stays read after a crash; mail a stream had taken but not acknowledged comes back unread under the same id, so it is delivered at least once. A reader that must not see a message twice drops a repeated id; <code>mentischat client listen --state-file</code> does that for you.</li>
       <li>It is direct mail only. Room messages still reach disk only at a clean stop.</li>
-      <li>It costs throughput. The repository's <code>benches/journal.rs</code> measured, with a file-backed store, about 4.8 µs a send at the default batch against 0.94 µs without the journal, and 85 µs under <code>full</code>.</li>
+      <li>It costs throughput. The repository's <code>benches/journal.rs</code> measured, with a file-backed store, about 6.5 µs a send at the default batch against 0.94 µs without the journal, and 98 µs under <code>full</code>.</li>
     </ul>
     <div class="callout callout-warn">
       <strong>Trap: "kept" is not "archived".</strong> Even kept, mail still expires 24 hours after it is read

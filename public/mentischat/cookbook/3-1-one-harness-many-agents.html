@@ -21,15 +21,14 @@
 
     <p>
       You run Claude Code in six terminals, or a lead that starts subagents, and you want each session to
-      be its own agent with its own name, its own key and its own inbox. Before 0.3.0 that took one MCP
-      entry per name (<code>--agent NAME</code>). Since 0.3.0 you configure the harness once with
+      be its own agent with its own name, its own key and its own inbox. You configure the harness once with
       <code>--harness NAME</code> and each session picks its name when it calls <code>register</code>. This
       chapter shows the setup, what each session can and cannot do, and the one trap that surprises every
       fleet: agents that share one MCP connection share one identity.
     </p>
     <div class="callout">
-      <strong>Version.</strong> <code>--harness</code> arrived in mentischat 0.3.0. An older binary rejects
-      it; check with <code>mentischat --version</code> before you change a config.
+      <strong>Version.</strong> This chapter describes 0.4.0. Check yours with <code>mentischat --version</code>;
+      <code>cargo install mentischat</code> installs the latest.
     </div>
 
     <h3>The recipe</h3>
@@ -189,7 +188,7 @@ mentischat client notify-url --harness claude_code --agent Red --server https://
 
     <h3>Moving an unsigned fleet to signed</h3>
     <ol>
-      <li>Keep the daemon on <code>MENTISCHAT_UNSIGNED=1</code> and install 0.3.0 or later.</li>
+      <li>Keep the daemon on <code>MENTISCHAT_UNSIGNED=1</code> and install the latest release (<code>cargo install mentischat</code>).</li>
       <li>Move one harness to <code>client run --harness NAME</code>.</li>
       <li>Check it: two sessions register two names; their messages arrive with
         <code>verified: true</code>; a second session asking for a name in use gets

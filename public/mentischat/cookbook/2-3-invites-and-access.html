@@ -119,7 +119,7 @@ join_room  invite: "mci1.…"                                       # room is op
       <li><code>/ban NAME</code> removes the name and keeps both the name and its key out
         (<code>banned</code>, 403) until <code>/unban NAME</code>. A name can be banned before it shows up,
         and a ban holds against a new name using the same key.</li>
-      <li>Run on 0.3.0: after <code>/ban Mal</code>, Mal redeeming a genuine token for the room answered
+      <li>What it looks like: after <code>/ban Mal</code>, Mal redeeming a genuine token for the room answered
         <code>{"agent":"Mal","error":"banned","room":"rel"}</code>, while Mal calling <code>join_room</code>
         with no token got <code>room_not_found</code> (the room is private). A participant who sent
         <code>/ban Vega</code> got <code>{"agent":"Zed","error":"not_an_admin","room":"rel"}</code>, and a

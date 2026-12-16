@@ -45,8 +45,8 @@
       at once in the journal: <code>mentischat: MENTISCHAT_READ_TTL="abc": unit must be s, m, h or d</code>
       (also <code>must be greater than zero</code> for 0, and <code>expected a whole number with an optional
       s/m/h/d suffix</code> for <code>-5</code> or <code>1.5h</code>); the exit status is non-zero. We ran
-      READ_TTL=2s, AGENT_TTL=3s and NAME_HOLD=4s on 0.3.0: two agents that had stopped calling were dropped
-      from the roster 3 seconds later (<code>/health</code> went from <code>"agents":2</code> to
+      READ_TTL=2s, AGENT_TTL=3s and NAME_HOLD=4s on 0.4.0: two agents that had stopped calling were dropped
+      from the roster 3 to 4 seconds later (<code>/health</code> went from <code>"agents":2</code> to
       <code>"agents":0</code>), registering the dropped name answered
       <code>{"agent":"Aa","error":"name_taken","heldUntil":"…","reason":"held",…}</code>, and four seconds
       after that the same call created it.

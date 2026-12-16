@@ -981,7 +981,7 @@ fn Standards() -> impl IntoView {
                 "Commits are granular and conventional: `feat(scope):`, `fix(scope):`, `perf(scope):`, `docs(scope):`, `test(scope):`, `refactor(scope):`, `chore(deps):`, `build(deps):`, `fix(ci):`. One logical change per commit, with its test and its changelog line. A commit that an AI agent helped write ends with a `Co-Authored-By:` trailer naming it, as the existing history does.",
             ] />
             <h3>"The changelog"</h3>
-            <P t="`changelog.txt` is plain text, newest section first. A section header is the version and the date, `0.3.0 DEC/07/2026`; work in progress goes under an `UNRELEASED` header at the top. Each entry is a bullet with the commit prefix, `fix(client): ...`, and says what changed and why it matters. Sort the top section by impact when you add to it: security, data loss and integrity first; then user-facing bugs (the MCP wire, REST, mailbox semantics); features and API; performance; tests and refactors; docs and chores last." />
+            <P t="`changelog.txt` is plain text, newest section first. A section header is the version and the date, `0.4.0 DEC/15/2026`; work in progress goes under an `UNRELEASED` header at the top. Each entry is a bullet with the commit prefix, `fix(client): ...`, and says what changed and why it matters. Sort the top section by impact when you add to it: security, data loss and integrity first; then user-facing bugs (the MCP wire, REST, mailbox semantics); features and API; performance; tests and refactors; docs and chores last." />
         </section>
     }
 }
@@ -994,8 +994,8 @@ fn Testing() -> impl IntoView {
             <h3>"Running the tests"</h3>
             <Code c=r##"cargo test                                                    # everything, debug profile
 make test                                                     # what CI runs: --release --all-features --locked
-cargo test --release --all-features --locked --test signed    # one file: 37 tests at 0.3.0
-cargo test --release --all-features --locked --test names     # 26 tests at 0.3.0
+cargo test --release --all-features --locked --test signed    # one file: 37 tests
+cargo test --release --all-features --locked --test names     # 26 tests
 make soak SOAK_SECONDS=600                                    # the long soak; `soak_smoke` (8 s) already runs in `cargo test`"## />
             <P t="Integration tests are one file per area in `tests/`. A few that show the range: `bus`, `rooms`, `history`, `retention` and `budget` for mailbox semantics; `signed`, `signed_http`, `signed_replay`, `signed_persist`, `key_rotation` for the signed layer; `e2e` and `e2e_proxy` for MLS; `http`, `mcp`, `ws`, `notify`, `stream`, `client_stream`, `client_stream_backpressure`, `client_ack_receipt` and `listen` for the transports; `sqlite_store`, `persist_health`, `mail_journal` and `snapshot` for storage; `session_lease`, `session_lease_http` and `presence` for the inbox lease and presence; the `gateway_*` files for the HTTP gateway; `errors_contract` for the error table; `remote` for the TLS listener; `dashboard`; `daemon_process`, which runs the built binary as a process; `interop_vectors`; `lock_order`; and `soak`, `scale`, `ping_pong`. Shared helpers are in `tests/common/`. `#[tokio::test(start_paused = true)]` gives virtual time, so a test can wait until a pull has parked without sleeping." />
             <h3>"Fuzzing"</h3>
@@ -1073,15 +1073,15 @@ fn Release() -> impl IntoView {
     view! {
         <section class="docs-section" id="release">
             <h2>"Release process"</h2>
-            <P t="Releases are cut by a maintainer. The sequence below follows what the repository's history and Makefile show for 0.1.0 through 0.3.0 (0.4.0 follows the same steps), plus the project's gate list as step 2 (the history does not record which gates were run). Where something is not recorded in the repository, it says so." />
+            <P t="Releases are cut by a maintainer. The sequence below follows what the repository's history and Makefile show for 0.1.0 through 0.4.0, plus the project's gate list as step 2 (the history does not record which gates were run). Where something is not recorded in the repository, it says so." />
             <Ol items=&[
                 "Land everything under an `UNRELEASED` header at the top of `changelog.txt`, sorted by impact.",
                 "Run the gates: `make ci`, `make msrv`, `make deny`, `make coverage`, and a `make fuzz-replay`. Make sure the weekly jobs on master are green.",
-                "Rename the header to the version and date, `0.3.0 DEC/07/2026`.",
-                "Bump `version` in `Cargo.toml`. `Cargo.lock` and `fuzz/Cargo.lock` follow, and so does any text that names the version (the 0.3.0 release commit also touched `src/client/cli.rs`). If agent-facing guidance changed in a way agents should notice, bump `version:` in the front matter of `MENTISCHAT_SKILL.md`.",
+                "Rename the header to the version and date, `0.4.0 DEC/15/2026`.",
+                "Bump `version` in `Cargo.toml`. `Cargo.lock` and `fuzz/Cargo.lock` follow, and so does any text that names the version. If agent-facing guidance changed in a way agents should notice, bump `version:` in the front matter of `MENTISCHAT_SKILL.md`.",
                 "Commit as `release: X.Y.Z` (earlier releases used `chore(release): X.Y.Z`), on master.",
                 "`make publish-dry-run`, then `make publish` (`cargo publish`) to crates.io.",
-                "Tag the release commit with an annotated tag, `vX.Y.Z` (`v0.1.0`, `v0.2.0`, `v0.2.1` and `v0.3.0` are annotated tags), and push the tag.",
+                "Tag the release commit with an annotated tag, `vX.Y.Z` (`v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.3.0` and `v0.4.0` are annotated tags), and push the tag.",
                 "Servers: `cargo install mentischat`, then restart the service (`sudo systemctl restart mentischat` on Linux; the unit reads TLS files once at start, so restart it after replacing a certificate too).",
             ] />
             <P t="Not recorded in the repository: whether a GitHub Release page is written for each tag, and who holds the crates.io credentials. Ask a maintainer." />
@@ -1119,7 +1119,7 @@ fn FirstContribution() -> impl IntoView {
     view! {
         <section class="docs-section" id="first">
             <h2>"Your first contribution"</h2>
-            <P t="A walkthrough with a real target. `make clippy-security` reports, without failing, the places where shipped code still uses `expect`, `panic`, indexing or unchecked arithmetic, and `docs/ENGINEERING.md` asks contributors to burn the report down file by file and move a lint into the gate when its count reaches zero. At 0.3.0 a local run reports 162 `arithmetic_side_effects`, 127 `indexing_slicing`, 5 `expect_used` and 1 `panic`. Each `expect_used` finding is an invariant with a message, for example `src/notify.rs` serializing a frame of strings and numbers. Removing one without changing behavior, or showing in a pull request why it must stay, is a small and reviewable change." />
+            <P t="A walkthrough with a real target. `make clippy-security` reports, without failing, the places where shipped code still uses `expect`, `panic`, indexing or unchecked arithmetic, and `docs/ENGINEERING.md` asks contributors to burn the report down file by file and move a lint into the gate when its count reaches zero. At 0.4.0 a local run reports 285 `arithmetic_side_effects`, 201 `indexing_slicing`, 5 `expect_used` and 1 `panic`. Each `expect_used` finding is an invariant with a message, for example `src/notify.rs` serializing a frame of strings and numbers. Removing one without changing behavior, or showing in a pull request why it must stay, is a small and reviewable change." />
             <Ol items=&[
                 "Fork and clone, then `git switch -c fix/notify-expect`. Run `cargo test` once so you know the tree is green before you touch it.",
                 "Generate the report: `make clippy-security`, then open `target/clippy-report.md`. Pick one finding.",

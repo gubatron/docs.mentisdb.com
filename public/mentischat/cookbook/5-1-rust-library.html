@@ -19,7 +19,7 @@
     <nav class="crumbs">Part 5 — Embedding · <a href="./">← Back to TOC</a></nav>
     <h2>5.1 The Rust library</h2>
 
-    <p>The <code>mentischat</code> crate is also a library. The daemon is a thin shell over <code>mentischat::bus::Bus</code>, the in-memory engine that holds the roster, the mail and the rooms, and you can use that engine directly: to test an agent runtime without starting a process, to put a mailbox inside your own server, or to run the whole daemon in-process beside your own code. This chapter does those three things with code that was compiled and run against the 0.3.0 crate; the calls it uses are unchanged in 0.4.0 (checked against the 0.4.0 source, not re-run), and the persistence section describes 0.4.0.</p>
+    <p>The <code>mentischat</code> crate is also a library. The daemon is a thin shell over <code>mentischat::bus::Bus</code>, the in-memory engine that holds the roster, the mail and the rooms, and you can use that engine directly: to test an agent runtime without starting a process, to put a mailbox inside your own server, or to run the whole daemon in-process beside your own code. This chapter does those three things with code that was compiled and run against the published 0.4.0 crate.</p>
 
     <h3>Set up</h3>
 <pre><code>[dependencies]

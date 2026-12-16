@@ -479,12 +479,13 @@ mentischat"#}</code></pre>
                     <code>"systemd/mentischat.env.example"</code>
                     " shows the remote listener and its TLS files, and the "
                     <a href="#gateway">"HTTP gateway"</a>
-                    "'s three variables, commented out. Copy both from a checkout of the \
-                     repository:"
+                    "'s three variables, commented out. Both are in the repository, not in \
+                     the crate, so download them:"
                 </p>
                 <pre><code>{r#"sudo mkdir -p /etc/mentischat
-sudo cp systemd/mentischat.service /etc/systemd/system/
-sudo cp systemd/mentischat.env.example /etc/mentischat/env   # edit it
+BASE=https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.4.0/systemd
+sudo curl -fsSL -o /etc/systemd/system/mentischat.service $BASE/mentischat.service
+sudo curl -fsSL -o /etc/mentischat/env $BASE/mentischat.env.example   # then edit it
 sudo chmod 600 /etc/mentischat/env                            # it may hold a PIN
 sudo systemctl daemon-reload && sudo systemctl enable --now mentischat
 
@@ -527,13 +528,19 @@ MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem"#}</code></pre>
                      when it stops; the unit's 30 does."
                 </p>
                 <h3>"launchd (macOS)"</h3>
-                <pre><code>{r#"make install                 # puts mentischat in ~/.cargo/bin
-launchd/install.sh           # writes the plist for THIS checkout and loads it
+                <pre><code>{r#"cargo install mentischat     # puts mentischat in ~/.cargo/bin
+
+# the service files are in the repository, not in the crate
+git clone --depth 1 --branch v0.4.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+~/mentischat/launchd/install.sh     # writes the plist and loads it
 
 # to unload:
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</code></pre>
                 <p>
-                    "Run these from a checkout of the repository. "
+                    "Keep the "
+                    <code>"~/mentischat"</code>
+                    " folder: the service starts through a script in it. Nothing is built \
+                     there. "
                     <code>"launchd/run.sh"</code>
                     " starts "
                     <code>"$MENTISCHAT_BIN"</code>
@@ -565,8 +572,8 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</c
                     ", run the installer with the gateway's settings in its environment:"
                 </p>
                 <pre><code>{r#"MENTISCHAT_GATEWAY_ADDR=127.0.0.1:9482 MENTISCHAT_ACCESS_TEAM=TEAM \
-  MENTISCHAT_ACCESS_AUD=AUD launchd/install.sh
-launchd/install.sh --no-gateway      # removes them again"#}</code></pre>
+  MENTISCHAT_ACCESS_AUD=AUD ~/mentischat/launchd/install.sh
+~/mentischat/launchd/install.sh --no-gateway      # removes them again"#}</code></pre>
                 <p>
                     "They are written into the generated plist in "
                     <code>"~/Library/LaunchAgents"</code>
@@ -1116,9 +1123,7 @@ mentischat client run --harness gateway --http 127.0.0.1:9482 \
                     <li>
                         "Keep the daemon on "
                         <code>"MENTISCHAT_UNSIGNED=1"</code>
-                        " and install a release that has "
-                        <code>"--harness"</code>
-                        " (0.3.0 or newer)."
+                         " and install the latest release."
                     </li>
                     <li>
                         "Move one harness to "
@@ -1407,8 +1412,8 @@ mentischat client run --agent Instinct"#}</code></pre>
                     <code>"mentischat client listen"</code>
                     " drops such repeats). Room messages are not journaled; they keep their \
                      room records. The cost, measured by the repository's journal benchmark \
-                     for 500 messages sent and drained: about 4.8 microseconds a send at the \
-                     default batch against 0.94 in memory, and 85 under "
+                     for 500 messages sent and drained: about 6.5 microseconds a send at the \
+                     default batch against 0.94 in memory, and 98 under "
                     <code>"full"</code>
                     ". A bad value of any of these variables stops the daemon at start \
                      with status 2."
@@ -1457,11 +1462,7 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                     <code>"snapshot.json"</code>
                     ", which 0.4.0 imports into its database at the first start; a 0.3 \
                      daemon run without it starts 0.4.0 empty. Update the machines that run the \
-                     client the same way: "
-                    <code>"harness"</code>
-                    " keys need a release with "
-                    <code>"--harness"</code>
-                    " (0.3.0 or newer), and the remote listener needs 0.2.0 or newer. Read "
+                     client the same way. Read "
                     <code>"changelog.txt"</code>
                     " in the repository for what changed."
                 </p>

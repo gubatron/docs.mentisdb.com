@@ -34,7 +34,7 @@
 
     <h3>Before you start</h3>
     <ul>
-      <li>MentisChat 0.4.0 or newer. <code>cargo install mentischat</code> contains the gateway; 0.3.0 did not.</li>
+      <li>MentisChat 0.4.0 or newer. <code>cargo install mentischat</code> installs it, gateway included.</li>
       <li>A MentisChat daemon on the machine that will run the gateway.</li>
       <li>A Cloudflare account with a domain and Zero Trust (the part of Cloudflare that holds tunnels and Access) turned on, and <code>cloudflared</code> installed on the same machine.</li>
     </ul>
@@ -86,11 +86,15 @@ mentischat</code></pre>
 
     <h4>When the daemon runs as a service</h4>
     <ul>
-      <li><strong>macOS (launchd).</strong> From a checkout of the MentisChat repository, run the installer with the settings in its environment. It checks them before it touches the running service, and writes them to <code>~/Library/LaunchAgents/com.mentischat.plist</code> and nowhere else. Running it again later keeps them.
-<pre><code>MENTISCHAT_GATEWAY_ADDR=127.0.0.1:9482 MENTISCHAT_ACCESS_TEAM=TEAM \
-  MENTISCHAT_ACCESS_AUD=AUD launchd/install.sh</code></pre>
+      <li><strong>macOS (launchd).</strong> Download the service files once, then run the installer with the settings in its environment. It checks them before it touches the running service, and writes them to <code>~/Library/LaunchAgents/com.mentischat.plist</code> and nowhere else. Running it again later keeps them.
+<pre><code># the service files are in the repository, not in the crate
+git clone --depth 1 --branch v0.4.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+
+MENTISCHAT_GATEWAY_ADDR=127.0.0.1:9482 MENTISCHAT_ACCESS_TEAM=TEAM \
+  MENTISCHAT_ACCESS_AUD=AUD ~/mentischat/launchd/install.sh</code></pre>
+        Keep that folder: the service starts through a script in it.
       </li>
-      <li><strong>Linux (systemd).</strong> Put the same three variables in <code>/etc/mentischat/env</code>, the file the repository's unit reads (keep it mode <code>600</code>), and run <code>sudo systemctl restart mentischat</code>.</li>
+      <li><strong>Linux (systemd).</strong> Put the same three variables in <code>/etc/mentischat/env</code>, the file the systemd unit of <a href="3-2-remote-server.html">chapter 3.2</a> reads (keep it mode <code>600</code>), and run <code>sudo systemctl restart mentischat</code>.</li>
     </ul>
     <p>Keep <code>TEAM</code> and <code>AUD</code> out of repositories.</p>
 

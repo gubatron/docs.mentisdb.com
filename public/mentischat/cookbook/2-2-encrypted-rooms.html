@@ -70,10 +70,9 @@
     <ul>
       <li><strong>Cannot see:</strong> message bodies. The dashboard's <strong>Activity</strong> page shows
         a secure room's message as an event with its size and <code>"encrypted":true</code> and no
-        <code>preview</code>; a signed room's event carries the text as <code>preview</code>. Run on
-        0.3.0, a message holding a secret left only
+        <code>preview</code>; a signed room's event carries the text as <code>preview</code>. In our run a message holding a secret left only
         <code>{"bytes":571,"encrypted":true,"from":"Red","kind":"sent","room":"vault","signed":true}</code>
-        (plus id, time and sequence), the daemon's <code>snapshot.json</code> held none of the secret
+        (plus id, time and sequence), the state the daemon saved held none of the secret
         string, and what any local process gets from <code>GET /history/Red?room=vault</code> is
         <code>mentischat-signed/1 COUNTER PUBKEY SIGNATURE</code> and then <code>mls/1 commit 0 00010002…</code>
         in hex, not text. The same request on a signed room returns the text.</li>

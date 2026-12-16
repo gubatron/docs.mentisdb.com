@@ -594,9 +594,7 @@ args = ["client", "run", "--agent", "Vega"]"#}</code></pre>
                     <code>"room"</code>
                     "). Pass exactly one of the two; both is refused with "
                     <code>"invalid_body"</code>
-                    " (the 0.3.0 client sent to the room and dropped "
-                    <code>"to"</code>
-                    "; from 0.4.0 the client refuses, as the daemon does). A "
+                    ". A "
                     <code>"from"</code>
                     " that is not your own name fails "
                     <code>"invalid_body"</code>
