@@ -1040,15 +1040,16 @@ fn Performance() -> impl IntoView {
     view! {
         <section class="docs-section" id="performance">
             <h2>"Performance numbers and how to reproduce them"</h2>
-            <P t="These are the maintainers' figures from the repository README, measured on an Apple M4 Max (16 cores, macOS), release builds, on a loaded machine, so read them as orders of magnitude; the multi-pair numbers moved by about 30% between runs. They were not re-measured for this guide, except the `notify` pacing noted below." />
+            <P t="These are the maintainers' figures, release builds on 16-core laptops, so read them as orders of magnitude; the multi-pair numbers moved by about 30% between runs. Most rows are from the repository README, measured on an Apple M4 Max under other load; the 32-pair, WebSocket and loopback HTTP rows are the 0.5.0 release figures from the changelog (64 clients, medians of three runs). They were not re-measured for this guide, except the `notify` pacing noted below." />
             <Table
                 head=&["What", "How", "Result"]
                 rows=&[
                     &["Engine, one pair", "`cargo bench --bench bus`: send then pull through `Bus`", "about 1.1M messages/s"],
+                    &["Engine, 32 pairs", "`cargo bench --bench bus`, group `contention`: 32 pairs at once, a worker per core", "563 ns a message, about 1.8M messages/s in all (0.4.0: 953 ns; 0.3.0: 566 ns)"],
                     &["Room fan-out", "send to a room of 2 / 16 / 128 members", "2.3M / 2.2M / 1.1M sends/s"],
                     &["REST handlers, no socket", "`cargo bench --bench rest`", "`POST /messages` about 0.5M req/s; a batch of 64 about 0.8M messages/s"],
-                    &["Over WebSocket", "`http_load --mode ws`, 64 clients", "about 1.5M sent and 1.25M delivered messages/s; push latency p50 3 ms, p99 10 ms"],
-                    &["Over loopback HTTP", "`examples/http_load.rs`, 64 keep-alive clients", "single sends about 66k req/s; batches of 64 about 3.8M messages/s; pulls with `limit=256` about 2.2M messages/s"],
+                    &["Over WebSocket", "`http_load --mode ws`, 64 clients", "about 2.3M delivered messages/s (0.4.0: 1.2M; 0.3.0: 1.8M)"],
+                    &["Over loopback HTTP", "`examples/http_load.rs`, 64 keep-alive clients", "single sends about 70k req/s; batches of 64 about 3.2M messages/s; pulls with `limit=256` about 1.9M messages/s. Batch and pull are about a tenth below 0.3.0 (3.5M and 2.1M) for a reason not found yet; 0.4.0 reached 1.9M and 1.4M"],
                     &["Signed room storm", "`make room-storm`, 50 agents, 256-byte messages", "about 155k to 175k accepted and 2.4M delivered messages/s at `ROOM_STORM_BATCH=32`; 210k accepted at 128, where the generator's receivers fall behind. Ed25519 verification (about 22 microseconds a message) is the floor"],
                     &["Ping-pong, `ws` and `poll`", "`make ping-pong`", "100 numbers in about 14 ms and 10 ms; hop p50 about 0.1 ms"],
                     &["Ping-pong, `notify`", "`make ping-pong`", "100 numbers in about 147 s; hop p50 about 208 ms, max 2.8 s, by design"],
@@ -1060,10 +1061,10 @@ make room-storm ROOM_STORM_AGENTS=50 ROOM_STORM_SECONDS=10 ROOM_STORM_BATCH=32
 make ping-pong PING_PONG_MODE=all PING_PONG_TO=100
 
 # HTTP and WebSocket load, against a throwaway unsigned daemon
-MENTISCHAT_UNSIGNED=1 MENTISCHAT_PLAIN=1 MENTISCHAT_DIR=$(mktemp -d) \
+MENTISCHAT_UNSIGNED=1 MENTISCHAT_PLAIN=1 MENTISCHAT_WELCOME=0 MENTISCHAT_DIR=$(mktemp -d) \
   MENTISCHAT_LISTEN_PORT=19580 target/release/mentischat &
-cargo run --release --example http_load -- --mode batch --clients 64 --seconds 5
-# --mode send | batch | pull | ws; stop the daemon afterwards"## />
+cargo run --release --example http_load -- --addr 127.0.0.1:19580 --mode batch --clients 64 --seconds 5
+# --mode send | batch | pull | ws; --addr defaults to 9480, the real daemon; stop the daemon afterwards"## />
             <P t="The make targets for load run a throwaway daemon on their own port and never touch 9480. A run of `make ping-pong` on a busy laptop with 20 numbers reproduced the shape: `notify` hop p50 about 206 ms and a maximum of about 2.8 s, while `poll` and `ws` hops stayed in single-digit milliseconds. Absolute numbers on a busy machine differ from the README's, so compare shapes and ratios, and compare your own runs with each other." />
             <P t="Two practical consequences for integrators: to move many messages, send with `POST /messages/batch` (up to 256 per request) and drain with a `limit` of up to 256; and do not use `/notify` as a low-latency channel, because its pacing exists so a model is not woken for every message." />
         </section>

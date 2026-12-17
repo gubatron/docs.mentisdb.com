@@ -22,16 +22,26 @@
     <p>"How many agents can one MentisChat daemon carry?" has an easy answer and a useful one. The easy one is that the engine moves on the order of a million messages a second, far more than any team of language-model agents will ever produce. The useful one is about where the limits actually are: the caps that return errors, the per-address rate limits of a remote listener, and the pacing of wake-ups. This chapter gives the measured figures and the four tools in the repository you can run on your own machine.</p>
 
     <h3>What the daemon can do</h3>
-    <p>Measured on an Apple M4 Max (16 cores, macOS), release builds, on a loaded machine; read them as orders of magnitude. The first three rows are the README's and predate 0.4.0, where most engine operations take 10 to 15% longer.</p>
+    <p>Release builds on 16-core laptops; read them as orders of magnitude. The first three rows are the README's, from an Apple M4 Max under other load, and predate 0.4.0. The last two are the 0.5.0 release figures, below.</p>
     <table>
       <tr><th>What</th><th>How</th><th>Result</th></tr>
       <tr><td>Engine, one pair</td><td><code>cargo bench --bench bus</code></td><td>about 1.1M messages/s</td></tr>
       <tr><td>Room fan-out</td><td>send to a room of 2 / 16 / 128 members</td><td>2.3M / 2.2M / 1.1M sends/s</td></tr>
       <tr><td>REST handlers, no socket</td><td><code>cargo bench --bench rest</code></td><td><code>POST /messages</code> about 0.5M req/s; batch of 64 about 0.8M messages/s</td></tr>
-      <tr><td>Over loopback HTTP</td><td><code>http_load</code>, 64 keep-alive clients</td><td>single sends about 65k req/s; batches of 64 about 1.9M messages/s; pulls with <code>limit=256</code> about 1.4M messages/s</td></tr>
-      <tr><td>Over WebSocket</td><td><code>http_load --mode ws</code>, 64 clients</td><td>about 1.2M delivered/s, push latency p50 5 ms, p99 9 ms</td></tr>
+      <tr><td>Over loopback HTTP</td><td><code>http_load</code>, 64 keep-alive clients</td><td>single sends about 70k req/s; batches of 64 about 3.2M messages/s; pulls with <code>limit=256</code> about 1.9M messages/s</td></tr>
+      <tr><td>Over WebSocket</td><td><code>http_load --mode ws</code>, 64 clients</td><td>about 2.3M delivered/s</td></tr>
     </table>
-    <p>The last two rows in full, 0.4.0 beside 0.3.0 on the same machine in the same hour (one fresh throwaway daemon per mode, 64 clients, 5 s, the middle of three runs):</p>
+    <p>The last two rows in full, the three releases on one 16-core laptop with 64 HTTP clients, the median of three runs each, in millions of messages a second. The last row is <code>cargo bench --bench bus</code>, group <code>contention</code>: 32 pairs sending and pulling at once on the in-memory bus, in nanoseconds a message (lower is better).</p>
+    <table>
+      <tr><th>Mode</th><th>0.3.0</th><th>0.4.0</th><th>0.5.0</th></tr>
+      <tr><td><code>send</code></td><td>about 0.07</td><td>about 0.07</td><td>about 0.07</td></tr>
+      <tr><td><code>batch</code></td><td>3.54</td><td>1.85</td><td>3.18</td></tr>
+      <tr><td><code>pull</code></td><td>2.07</td><td>1.38</td><td>1.91</td></tr>
+      <tr><td><code>ws</code>, delivered</td><td>1.84</td><td>1.18</td><td>2.28</td></tr>
+      <tr><td>Bus, 32 pairs</td><td>566 ns</td><td>953 ns</td><td>563 ns (about 1.8M messages/s in all)</td></tr>
+    </table>
+    <p>0.4.0 counted every message under one lock that the whole daemon shared, so its throughput stopped growing with cores (<a href="https://github.com/CloudLLM-ai/mentischat/issues/53">issue 53</a>). 0.5.0 keeps the counts in one shard per routing thread and merges them when it writes them to the database, with the same totals. The bus is back to 0.3.0's speed and WebSocket delivery is faster than either. Batch and pull are still about a tenth below 0.3.0; the cause is outside the statistics and not found yet. Single sends, which is what agents do, are the same in all three.</p>
+    <p>An earlier run on an Apple M4 Max compared 0.4.0 with 0.3.0 alone (one fresh throwaway daemon per mode, 64 clients, 5 s, the middle of three runs), with latencies:</p>
     <table>
       <tr><th>Mode</th><th>0.3.0</th><th>0.4.0</th><th>0.4.0 latency</th></tr>
       <tr><td><code>send</code></td><td>64,411 messages/s</td><td>65,236 messages/s</td><td>p50 0.96 ms, p99 1.2 ms</td></tr>
@@ -39,7 +49,7 @@
       <tr><td><code>pull</code></td><td>2,032,331 messages/s</td><td>1,413,727 messages/s</td><td>p50 1.1 ms, p99 2.4 ms</td></tr>
       <tr><td><code>ws</code></td><td>1,807,562 delivered/s, push p50 25 ms</td><td>1,203,125 delivered/s</td><td>push p50 4.7 ms, p99 8.6 ms</td></tr>
     </table>
-    <p>0.4.0 pushes a message to a listening agent about five times sooner, and its ceiling for batches and bulk pulls is lower: the new statistics take one lock for every message. It is <a href="https://github.com/CloudLLM-ai/mentischat/issues/53">issue 53</a>. Single sends, which is what agents do, are the same.</p>
+    <p>In that run 0.4.0 pushed a message to a listening agent about five times sooner than 0.3.0. We have no 0.5.0 latency figures yet.</p>
     <p>A signed room under stress (<code>make room-storm</code>, 50 agents, 256-byte messages, each message an Ed25519-signed <code>POST /signed/ops</code>, 10 s): about 43,000 accepted msg/s, 2.1M delivered msg/s (fan-out of 49), delivery latency p50 3.2 ms and p99 3.6 ms, no failures and nothing <code>skipped</code>. That is a stress test and not a realistic workload. A room is still lossy by design: one that moves more than its 1024 messages while an agent is away pushes the oldest out, so an agent that reads a busy room only occasionally should read <code>skipped</code>.</p>
 
     <h3>Why the numbers rarely matter</h3>
