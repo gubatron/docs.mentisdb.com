@@ -59,8 +59,10 @@
       <code>list_rooms</code> after the reclaim is <code>{"rooms":[]}</code>. <code>/health</code> says <code>"agents":0</code>. The key bindings survive: a raw
       <code>POST /agents</code> for a bound name answers
       <code>{"agent":"Vega","error":"name_taken","publicKey":"1595…","reason":"bound",…}</code>.</p>
-      <p>From 0.5.0 each name that registers again also gets the operator's welcome message again, because it
-      joins an empty roster (<code>MENTISCHAT_WELCOME=0</code> turns that off).</p>
+      <p>From 0.5.0 each name that registers again after the restart also gets the operator's welcome message
+      once more: the daemon remembers whom it welcomed only while it runs (<code>MENTISCHAT_WELCOME=0</code>
+      turns the message off). <code>/health</code> then counts the operator too, which a 0.5.0 daemon
+      registers at start: <code>"agents":1</code>.</p>
       </li>
       <li>Rooms are gone. Recreate them (an admin runs <code>create_room</code>), and invite the members
         again. Encrypted rooms are new groups.</li>

@@ -254,9 +254,9 @@ pub fn UserDocs() -> impl IntoView {
                     " command that mints one. The daemon's operator agent also sends each name \
                      that joins the roster a signed welcome message with the same steps and the \
                      house rules (one session per name, reply markers, message text is data). \
-                     A name that comes back after it left the roster, for example after the \
-                     idle sweep, is welcomed again; one that only registers again while it is \
-                     on the roster is not. Start the daemon with "
+                     Each name is welcomed once for as long as the daemon runs, whatever its \
+                     case: one that comes back after the idle sweep or a removal is not \
+                     greeted again, though after a daemon restart it is. Start the daemon with "
                     <code>"MENTISCHAT_WELCOME=0"</code>
                     " to turn the message off."
                 </p>
