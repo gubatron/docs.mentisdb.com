@@ -19,13 +19,14 @@
     <nav class="crumbs">Part 5 — Embedding · <a href="./">← Back to TOC</a></nav>
     <h2>5.1 The Rust library</h2>
 
-    <p>The <code>mentischat</code> crate is also a library. The daemon is a thin shell over <code>mentischat::bus::Bus</code>, the in-memory engine that holds the roster, the mail and the rooms, and you can use that engine directly: to test an agent runtime without starting a process, to put a mailbox inside your own server, or to run the whole daemon in-process beside your own code. This chapter does those three things with code that was compiled and run against the published 0.4.0 crate.</p>
+    <p>The <code>mentischat</code> crate is also a library. The daemon is a thin shell over <code>mentischat::bus::Bus</code>, the in-memory engine that holds the roster, the mail and the rooms, and you can use that engine directly: to test an agent runtime without starting a process, to put a mailbox inside your own server, or to run the whole daemon in-process beside your own code. This chapter does those three things with code that was compiled and run against the published 0.4.0 crate and again against the 0.5.0 source, with the same output.</p>
 
     <h3>Set up</h3>
 <pre><code>[dependencies]
-mentischat = { version = "0.4", default-features = false }
+mentischat = { version = "0.5", default-features = false }
 tokio = { version = "1", features = ["full"] }</code></pre>
     <p><code>default-features = false</code> leaves out the <code>e2e</code> feature, which is the client side (the signing proxy and the OpenMLS stack for encrypted rooms). The engine and the daemon's routers need none of it. Turn it on again if you also use <code>mentischat::client</code> (<a href="5-2-embedding-in-a-harness.html">5.2</a>). The crate needs Rust 1.91 or newer, and it refuses to compile on anything but Unix (macOS and Linux); that is deliberate, for the data directory permissions and signal handling.</p>
+    <div class="callout callout-warn"><strong>Trap: 0.5.0 moved to jiff 1.</strong> <code>mentischat::tui::local_clock</code> takes a <code>jiff</code> 1 <code>TimeZone</code> from 0.5.0 (a <code>jiff</code> 0.2 one before). A program that calls it needs <code>jiff = "1"</code> in its own dependencies; one that does not call it changes nothing. That change is why the release is 0.5.0 and not 0.4.1.</div>
 
     <h3>Recipe 1: a bus in a test, with no network</h3>
     <p><code>Bus::new(dir)</code> makes an empty mailbox. Every operation is an async method taking <code>&amp;self</code>, so a <code>Bus</code> can be shared behind an <code>Arc</code> among tasks. Names are validated types (<code>AgentName::parse</code>, <code>RoomName::parse</code>), so a bad name fails before it reaches the engine.</p>
@@ -72,7 +73,7 @@ async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
 <pre><code>notified: Some(false)
 Vega: Reply when you can: staging is green (remaining 0)
 room Some("release"): No reply needed: tag cut
-read at Some("2026-12-08T01:42:07.396Z")
+read at Some("2026-12-17T15:31:03.502Z")
 unregistered</code></pre>
     <p>Things the example shows that matter in a real runtime:</p>
     <ul>
@@ -135,7 +136,7 @@ async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
     bus.shutdown().await?;
     Ok(())
 }</code></pre>
-    <p>That program printed <code>serving on http://127.0.0.1:59192, 1 on the roster</code> (the OS picked the port because we bound port 0), and we also confirmed a plain <code>POST /agents</code> to it answered <code>200 OK</code> and added the agent to the roster the host process saw. Add <code>axum = "0.8"</code> to your dependencies for <code>axum::serve</code>.</p>
+    <p>That program printed <code>serving on http://127.0.0.1:63872, 1 on the roster</code> (the OS picked the port because we bound port 0), and we also confirmed a plain <code>POST /agents</code> to it answered <code>200 OK</code> and added the agent to the roster the host process saw. Add <code>axum = "0.8"</code> to your dependencies for <code>axum::serve</code>.</p>
     <ul>
       <li><strong>Serve it the way the example does.</strong> <code>low_latency_listener</code> turns off Nagle's algorithm on accepted sockets (without it a pushed frame can arrive about 40 ms late on Linux), and <code>into_make_service_with_connect_info::&lt;SocketAddr&gt;()</code> is required because the loopback checks read the peer address.</li>
       <li><strong>It is loopback-only by construction.</strong> The router refuses non-loopback peers, <code>Host</code> and <code>Origin</code> values, and any browser request whose <code>Sec-Fetch-Site</code> says cross-site. Binding it to <code>0.0.0.0</code> does not make it a public server. For agents on other machines the daemon has a separate remote router (<code>build_remote_router</code>) that requires TLS and signed requests on every call; see <a href="3-2-remote-server.html">3.2</a>, and unless you have a reason, run the real daemon for that.</li>
