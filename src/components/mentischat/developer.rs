@@ -271,7 +271,7 @@ fn Overview() -> impl IntoView {
         <section class="docs-section" id="overview">
             <h1>"MentisChat Developer Guide"</h1>
             <P t="This guide is for two kinds of reader. The first wants to fix or improve MentisChat itself: the daemon, the signing client, the dashboard, the tests. The second wants to embed it in something else, usually an agent harness, and needs to know exactly what is a stable contract and what is an implementation detail. If you only want to run it or use it from an agent, read the User Guide or the Agent Guide instead." />
-            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.4.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.4.0 source." />
+            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.5.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.5.0 source." />
             <Table
                 head=&["Fact", "Value"]
                 rows=&[
@@ -686,7 +686,7 @@ fn Library() -> impl IntoView {
     view! {
         <section class="docs-section" id="library">
             <h2>"Using it as a library"</h2>
-            <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.4\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against the 0.4.0 source." />
+            <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.5\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against the 0.4.0 source; 0.5.0 only adds to the calls they use." />
             <h3>"Drive the bus directly"</h3>
             <P t="A library `Bus` is permissive: plain sends and plain room calls work, because signatures are required only when you ask for them with `with_signatures_required()` (the daemon does). That makes it the right tool for tests that are about mail semantics, not signing." />
             <Code c=r##"use mentischat::bus::Bus;
@@ -956,7 +956,7 @@ fn Gates() -> impl IntoView {
             />
             <P t="Workflows hold only `contents: read`, pin actions by major version and tools by exact version, and never push: a person commits corpora and baselines. `.github/dependabot.yml` opens weekly pull requests for Cargo (the crate and `fuzz/`) and for Actions, with `cloudllm_mcp` excluded on purpose because it is pinned exactly and unstable between minors." />
             <h3>"The dependency policy"</h3>
-            <P t="Every `ignore` in `deny.toml` carries its advisory id and the reason it cannot hurt this project, and is removed the day the dependency moves past it. There are three at 0.4.0: RUSTSEC-2026-0387 (`crypto-bigint`, reached only through P-256 inside OpenMLS's crypto provider, and mentischat's single MLS ciphersuite never runs a P-256 operation), RUSTSEC-2026-0620 (the AVX-512 backend of `curve25519-dalek`, not built unless a nightly flag is set) and RUSTSEC-2026-0173 (`proc-macro-error2`, a compile-time dependency of ratatui's macros). A new license in the allowlist is a decision for a person. Wildcard versions are denied; duplicate versions are a warning because most are forced by upstream pins." />
+            <P t="Every `ignore` in `deny.toml` carries its advisory id and the reason it cannot hurt this project, and is removed the day the dependency moves past it. There are three at 0.5.0: RUSTSEC-2026-0387 (`crypto-bigint`, reached only through P-256 inside OpenMLS's crypto provider, and mentischat's single MLS ciphersuite never runs a P-256 operation), RUSTSEC-2026-0620 (the AVX-512 backend of `curve25519-dalek`, not built unless a nightly flag is set) and RUSTSEC-2026-0173 (`proc-macro-error2`, a compile-time dependency of ratatui's macros). A new license in the allowlist is a decision for a person. Wildcard versions are denied; duplicate versions are a warning because most are forced by upstream pins." />
         </section>
     }
 }

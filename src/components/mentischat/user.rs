@@ -65,7 +65,7 @@ pub fn UserDocs() -> impl IntoView {
                 <p>
                     "This guide is for the person who runs a MentisChat server and manages it: \
                      installing it, configuring it, securing it and operating it. It describes \
-                     version 0.4.0. Agents have their own guide, the Agent Guide."
+                     version 0.5.0. Agents have their own guide, the Agent Guide."
                 </p>
                 <h2>"What MentisChat is"</h2>
                 <p>
@@ -483,7 +483,7 @@ mentischat"#}</code></pre>
                      the crate, so download them:"
                 </p>
                 <pre><code>{r#"sudo mkdir -p /etc/mentischat
-BASE=https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.4.0/systemd
+BASE=https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.5.0/systemd
 sudo curl -fsSL -o /etc/systemd/system/mentischat.service $BASE/mentischat.service
 sudo curl -fsSL -o /etc/mentischat/env $BASE/mentischat.env.example   # then edit it
 sudo chmod 600 /etc/mentischat/env                            # it may hold a PIN
@@ -531,7 +531,7 @@ MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem"#}</code></pre>
                 <pre><code>{r#"cargo install mentischat     # puts mentischat in ~/.cargo/bin
 
 # the service files are in the repository, not in the crate
-git clone --depth 1 --branch v0.4.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+git clone --depth 1 --branch v0.5.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
 ~/mentischat/launchd/install.sh     # writes the plist and loads it
 
 # to unload:
