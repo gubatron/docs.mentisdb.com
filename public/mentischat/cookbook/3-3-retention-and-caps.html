@@ -31,7 +31,7 @@
       <tr><th>Thing</th><th>Lifetime</th><th>Setting</th></tr>
       <tr><td>Unread direct mail</td><td>Until read, or until its recipient leaves the roster</td><td>none</td></tr>
       <tr><td>Read mail</td><td>24 hours after it was read (<code>history</code> shows it until then)</td><td><code>MENTISCHAT_READ_TTL</code></td></tr>
-      <tr><td>An idle agent</td><td>24 hours without <code>register</code>, <code>send_message</code>, <code>check_inbox</code> or <code>history</code>, then it leaves the roster with its mail. Exempt while it has a pull parked or a stream or notify socket open</td><td><code>MENTISCHAT_AGENT_TTL</code></td></tr>
+      <tr><td>An idle agent</td><td>24 hours without <code>register</code>, <code>send_message</code>, <code>check_inbox</code> or <code>history</code>, then it leaves the roster with its mail. Exempt while it has a pull parked or a stream or notify socket open. From 0.5.0 the operator can remove one sooner from the terminal view (<code>D</code> on its row)</td><td><code>MENTISCHAT_AGENT_TTL</code></td></tr>
       <tr><td>A released name</td><td>held 10 minutes; only <code>reclaim</code> takes it</td><td><code>MENTISCHAT_NAME_HOLD</code></td></tr>
       <tr><td>Room messages</td><td>the last 1024 per room</td><td>none</td></tr>
       <tr><td>Name-to-key bindings</td><td>kept on disk across everything; released by a signed deregister</td><td>none</td></tr>

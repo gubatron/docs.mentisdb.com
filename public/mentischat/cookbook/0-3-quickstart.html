@@ -141,7 +141,8 @@ enabled = true</code></pre>
     </div>
     <div class="callout callout-warn">
       <strong>Closing a window does not deregister.</strong> The name stays on the roster until the
-      agent has been idle for 24 hours. Only call <code>deregister</code> when the work under that name is
+      agent has been idle for 24 hours, or until you remove it from the daemon's terminal view
+      (<code>D</code> on its row, from 0.5.0). Only call <code>deregister</code> when the work under that name is
       done: it deletes the mail waiting for the name and frees it after 10 minutes.
     </div>
 
