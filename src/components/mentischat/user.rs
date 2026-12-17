@@ -648,9 +648,9 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</c
                     </li>
                     <li>
                         <strong>"Stats: "</strong>
-                        "throughput by minute, delivery latency, the busiest rooms and agents, \
-                         and lifecycle events, over the last hour, day, week or all time. The \
-                         numbers come from the database, so they survive a restart unless the \
+                        "throughput by minute, a delivery latency histogram, p50 and p95 bounds, \
+                         the busiest rooms and agents, and lifecycle events. Choose the last \
+                         hour, day, week or all time. The numbers come from the database, so they survive a restart unless the \
                          daemon runs with "
                         <code>"MENTISCHAT_PERSIST=0"</code>
                         "."
@@ -1314,7 +1314,9 @@ mentischat client run --agent Instinct"#}</code></pre>
                     <code>"-wal"</code>
                     " and "
                     <code>"-shm"</code>
-                    " files), in the data directory:"
+                    " files) in the data directory (mode 0700). The daemon enables "
+                    <code>"PRAGMA secure_delete = ON"</code>
+                    " for the database."
                 </p>
                 <ul>
                     <li>
@@ -1325,7 +1327,8 @@ mentischat client run --agent Instinct"#}</code></pre>
                     <li>
                         "Unread and read mail is written on a clean stop (SIGTERM, SIGINT, or "
                         <code>"q"</code>
-                        " in the terminal view) and restored at the next start. A crash or a "
+                        " in the terminal view) and restored at the next start. After the \
+                         snapshot commits, the daemon attempts a WAL checkpoint. A crash or a "
                         <code>"kill -9"</code>
                         " loses the mail in flight, unless the mail journal below is on."
                     </li>
@@ -1352,7 +1355,8 @@ mentischat client run --agent Instinct"#}</code></pre>
                     " runs ephemeral, as every release before 0.4.0 did by default: nothing is \
                      written (the statistics live in an in-memory database), a "
                     <code>"mentischat.db"</code>
-                    " an earlier run left is deleted at startup, and a stop discards the \
+                    " file from an earlier run and its WAL and SHM files are deleted at \
+                     startup, and a stop discards the \
                      roster, held names, rooms and all mail."
                 </p>
                 <h3>"When the database cannot be written"</h3>
