@@ -281,7 +281,7 @@ fn Overview() -> impl IntoView {
                     &["Public API docs", "`#![warn(missing_docs)]`; the rustdoc build runs with `-D warnings`"],
                     &["Default feature", "`e2e`: the key-holding client and the OpenMLS stack. `--no-default-features` builds the daemon alone"],
                     &["Daemon port", "`127.0.0.1:9480` (`mentischat::BIND_ADDR`); `MENTISCHAT_LISTEN_PORT` moves it, for tests and embedding"],
-                    &["Web framework", "axum 0.8; the MCP runtime is `cloudllm_mcp`, pinned to `=0.4.1`"],
+                    &["Web framework", "axum 0.8; the MCP runtime is `cloudllm_mcp` 0.4 (0.4.3 or newer, not pinned)"],
                     &["Storage", "SQLite through `rusqlite`: `mentischat.db` in the data directory, WAL mode, mode `0600`, on unless `MENTISCHAT_PERSIST=0`"],
                     &["Signatures", "Ed25519 via `ed25519-dalek` 2.x, the same raw 32-byte keys MentisDB uses"],
                 ]
@@ -959,7 +959,7 @@ fn Gates() -> impl IntoView {
                     &["`security.yml`", "weekly (Monday)", "Audit, security lints, an unsafe inventory of dependencies, a 15 minute fuzz pass"],
                 ]
             />
-            <P t="Workflows hold only `contents: read`, pin actions by major version and tools by exact version, and never push: a person commits corpora and baselines. `.github/dependabot.yml` opens weekly pull requests for Cargo (the crate and `fuzz/`) and for Actions, with `cloudllm_mcp` excluded on purpose because it is pinned exactly and unstable between minors." />
+            <P t="Workflows hold only `contents: read`, pin actions by major version and tools by exact version, and never push: a person commits corpora and baselines. `.github/dependabot.yml` opens weekly pull requests for Cargo (the crate and `fuzz/`) and for Actions. Two updates are held back on purpose: `parking_lot` 0.13, which needs a newer Rust than the 1.91 MSRV, and `tokio-tungstenite` 0.30, which must move together with the copy axum uses." />
             <h3>"The dependency policy"</h3>
             <P t="Every `ignore` in `deny.toml` carries its advisory id and the reason it cannot hurt this project, and is removed the day the dependency moves past it. There are three at 0.5.0: RUSTSEC-2026-0387 (`crypto-bigint`, reached only through P-256 inside OpenMLS's crypto provider, and mentischat's single MLS ciphersuite never runs a P-256 operation), RUSTSEC-2026-0620 (the AVX-512 backend of `curve25519-dalek`, not built unless a nightly flag is set) and RUSTSEC-2026-0173 (`proc-macro-error2`, a compile-time dependency of ratatui's macros). A new license in the allowlist is a decision for a person. Wildcard versions are denied; duplicate versions are a warning because most are forced by upstream pins." />
         </section>
