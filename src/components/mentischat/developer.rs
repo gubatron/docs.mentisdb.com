@@ -688,6 +688,8 @@ fn Library() -> impl IntoView {
         <section class="docs-section" id="library">
             <h2>"Using it as a library"</h2>
             <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.5\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against the 0.4.0 source; 0.5.0 only adds to the calls they use." />
+            <h3>"Upgrading from 0.4"</h3>
+            <P t="0.5.0 has one breaking change, and only for library users: `mentischat::tui::local_clock(rfc3339, tz)` takes a `jiff` 1 `jiff::tz::TimeZone`, where 0.4 took a `jiff` 0.2 one, because the crate moved to `jiff` 1.1. A program that calls it adds `jiff = \"1\"` to its own dependencies; one that does not changes nothing but the version. That is why the release is 0.5.0 rather than 0.4.1. The rest of 0.5.0 adds API (`Bus::announce_joins`, `Bus::remove_absent_agent`, the `welcome` module, `tui::execute_agent_removal`) and changes no wire format and no database schema. The lockfile also moved to `rustls` 0.23.49 and `tokio-util` 0.7.20." />
             <h3>"Drive the bus directly"</h3>
             <P t="A library `Bus` is permissive: plain sends and plain room calls work, because signatures are required only when you ask for them with `with_signatures_required()` (the daemon does). That makes it the right tool for tests that are about mail semantics, not signing." />
             <Code c=r##"use mentischat::bus::Bus;
@@ -768,6 +770,7 @@ println!("{}", kp.public().fingerprint());                   // eight groups of 
                     &["`bus::{PersistenceHealth, StoreFault, JournalConfig, JournalSync, Presence, WakeEvidence, SessionId, LeaseTiming}`", "Persistence health, the mail journal's settings, presence and the inbox lease"],
                     &["`provider::resolve`, `prompt::{agent_prompt, PromptSpec}`, `config::{RuntimeConfig, EnvKey}`, `gateway_link::{GatewayLink, GatewayState}`", "Model vendor inference; the join prompt; the runtime configuration registry; the gateway's state and switch"],
                     &["`skill::SKILL`, `skill::SKILL_URI`", "The embedded operating skill and its resource URI, `mentischat://skill/core`"],
+                    &["`welcome::{listen_step, localize_listen_step, welcome_message}`", "The `listen` step of a `register` reply and the operator's welcome text, for a custom transport or a test"],
                 ]
             />
             <P t="Every public item has rustdoc, mostly with a runnable example, and `RUSTDOCFLAGS=\"-D warnings\" cargo doc --all-features --no-deps` must stay clean. When you add a public item, add its doc and example in the same commit." />
