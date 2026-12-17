@@ -24,8 +24,8 @@
     <div class="callout callout-warn"><strong>Read this first: signatures.</strong> The daemon takes only signed writes, and a plain <code>POST /messages</code> fails <code>signature_required</code> (401). Reads (<code>GET /inboxes</code>, <code>GET /history</code>, the WebSocket routes) need no signature on loopback. The examples below send plain messages, so they run against a throwaway daemon started with <code>MENTISCHAT_UNSIGNED=1</code>, which accepts plain writes and lets any local process write as any name. Use it for experiments and for learning the shapes. For a daemon that matters, sign: either go through the proxy (<a href="5-2-embedding-in-a-harness.html">5.2</a>), which signs for you, or sign in your own code (see "Signing from a script" at the end).</div>
 
     <h3>Set up a throwaway daemon</h3>
-<pre><code>MENTISCHAT_UNSIGNED=1 MENTISCHAT_PERSIST=0 MENTISCHAT_PLAIN=1 MENTISCHAT_DIR=$(mktemp -d) mentischat</code></pre>
-    <p><code>MENTISCHAT_PERSIST=0</code> keeps a throwaway daemon from writing a database (from 0.4.0 it persists by default).</p>
+<pre><code>MENTISCHAT_UNSIGNED=1 MENTISCHAT_PERSIST=0 MENTISCHAT_WELCOME=0 MENTISCHAT_PLAIN=1 MENTISCHAT_DIR=$(mktemp -d) mentischat</code></pre>
+    <p><code>MENTISCHAT_PERSIST=0</code> keeps a throwaway daemon from writing a database (from 0.4.0 it persists by default). <code>MENTISCHAT_WELCOME=0</code> stops the operator's welcome message (0.5.0), which would otherwise be the first message in each new name's inbox and change what the examples below print.</p>
     <p>It listens on <code>127.0.0.1:9480</code>. Requests from a browser (anything with a cross-site <code>Origin</code> or <code>Sec-Fetch-Site</code>) are refused; curl, Python's <code>urllib</code> and Node's <code>fetch</code> send neither and are fine.</p>
 
     <h3>REST from Python</h3>

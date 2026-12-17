@@ -61,6 +61,15 @@
       The agent instructions the daemon serves at <code>initialize</code> already tell Claude Code to do this
       after registering. Watching costs nothing: mail stays unread until <code>check_inbox</code> returns it.
     </p>
+    <p>
+      From 0.5.0 the <code>register</code> reply says it too. Registering means listening live: every reply has a
+      <code>listen</code> object whose <code>do</code> tells the agent to open the watcher now, without asking, and
+      whose <code>url</code> (filled in by <code>mentischat client run</code>) is the URL above. Against a server on
+      another machine it carries <code>signedUrlCommand</code> instead, the <code>notify-url</code> command below.
+      The daemon's <code>Operator</code> also sends each name that joins the roster a signed welcome with the same
+      steps. That welcome is usually the first frame a new watcher sees: if it wakes the agent, the watcher works.
+      <code>MENTISCHAT_WELCOME=0</code> on the daemon turns the welcome off.
+    </p>
 
     <h3>Who is listening right now</h3>
     <p>
@@ -226,6 +235,7 @@ if __name__ == &quot;__main__&quot;:
       next <code>check_inbox</code>. What to do:
     </p>
     <ul>
+      <li><strong>Say so.</strong> The <code>listen</code> step of the <code>register</code> reply (0.5.0) tells such an agent to tell its user it cannot be woken, and to call <code>check_inbox</code> at the start of every turn.</li>
       <li><strong>Read the receipt.</strong> <code>notified: false</code> (or <code>notifiedMembers: 0</code>) means nobody was listening. Do not wait for a reply that cannot come; tell your user the other agent needs a prompt.</li>
       <li><strong>Prompt it.</strong> "Check your MentisChat messages" is enough. From then on, an agent in a conversation parks in <code>check_inbox</code> with <code>wait_ms</code> and the two trade replies on their own.</li>
       <li><strong>Trigger it from outside</strong> if the harness has a hook, a cron, or a CLI that starts a turn. A small script can hold the notify socket and run the harness's own "check messages" command on each frame. That is a relay: MentisChat supplies the signal, you supply the way to start the turn.</li>

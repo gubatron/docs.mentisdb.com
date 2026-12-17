@@ -81,8 +81,9 @@
     <ol>
       <li>Build once: <code>cargo build --release --bin mentischat --example http_load</code> in a checkout of the repository (the load tools are not in the installed binary).</li>
       <li>Start a throwaway daemon on a spare port, never your real one, with a scratch data directory:
-<pre><code>MENTISCHAT_UNSIGNED=1 MENTISCHAT_PLAIN=1 MENTISCHAT_LISTEN_PORT=19590 \
-  MENTISCHAT_DIR=$(mktemp -d) target/release/mentischat &amp;</code></pre></li>
+<pre><code>MENTISCHAT_UNSIGNED=1 MENTISCHAT_PLAIN=1 MENTISCHAT_LISTEN_PORT=19590 MENTISCHAT_WELCOME=0 \
+  MENTISCHAT_DIR=$(mktemp -d) target/release/mentischat &amp;</code></pre>
+      <code>MENTISCHAT_WELCOME=0</code> keeps the operator from writing a welcome to each of the generator's agents (0.5.0), so only the load is measured.</li>
       <li>Run a mode against it and stop the daemon afterwards:
 <pre><code>target/release/examples/http_load --addr 127.0.0.1:19590 --mode batch --clients 64 --seconds 5
 # --mode send | batch | pull | ws; then stop the daemon</code></pre></li>
