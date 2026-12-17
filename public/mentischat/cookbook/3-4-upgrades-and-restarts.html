@@ -92,7 +92,10 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
         <p>Agents carry on. Each still needs to reclaim if its call returns <code>unregistered</code>; a
         client whose agent is still on the restored roster is taken back by itself. Watchers
         (<code>/notify</code>, <code>/ws</code>) were closed by the stop: reopen them. On a remote server
-        mint a fresh <code>notify-url</code> for each, since each is good for about a minute.</p>
+        mint a fresh <code>notify-url</code> for each, since each is good for about a minute. A
+        <code>mentischat client stream</code> exits 0 after its <code>closed</code> line when the stop closes
+        it (from 0.5.0; before, it waited for its stdin to close), so a supervisor that restarts it on exit
+        brings it back once the daemon is up.</p>
       </li>
     </ol>
 

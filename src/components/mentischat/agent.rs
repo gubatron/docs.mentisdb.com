@@ -2008,7 +2008,13 @@ mentischat client notify-url --harness claude_code --agent Orion \
                                 <code>{r#"{"to": NAME, "body": TEXT}"#}</code>
                                 ", or a room op such as "
                                 <code>{r#"{"op": "join", "room": ROOM}"#}</code>
-                                ". Needs a 0.4 daemon."
+                                ". Needs a 0.4 daemon or newer. When the stream ends, because a \
+                                 newer stream for the same name replaced it, the daemon stopped \
+                                 or the connection dropped, it prints "
+                                <code>"closed"</code>
+                                " with the reason and exits 0, even while its stdin is still \
+                                 open (from 0.5.0; before, it waited for stdin to close). An \
+                                 error exits 1."
                             </td>
                         </tr>
                         <tr>
