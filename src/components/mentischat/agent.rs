@@ -690,7 +690,18 @@ send_message {"from": "Orion", "room": "release-1.4",
                     <code>"invalid_body"</code>
                     ". After five minutes, or once newer keys have pushed yours out, check "
                     <code>"history"</code>
-                    " before you send again. Without a key, a second call is a second message."
+                    " before you send again. Without a key, a second call is a second message. \
+                     Through the client the field is added to the tool's schema by the client itself, \
+                     and if the daemon is older than 0.6.0 (it would ignore the key, and a retry \
+                     could deliver twice) the client refuses the send with "
+                    <code>"idempotency_unsupported"</code>
+                    " and delivers nothing: send without a key, check "
+                    <code>"history"</code>
+                    " before retrying, or tell the user to upgrade the daemon. On a daemon with "
+                    <code>"MENTISCHAT_JOURNAL_SYNC=full"</code>
+                    ", a direct send whose commit to disk fails answers "
+                    <code>"storage_unavailable"</code>
+                    " even if the recipient's live stream already took it; retry with the same key."
                 </p>
                 <div class="code-block">
                     <pre><code>{r#"send_message {"from": "Orion", "to": "Vega", "idempotency_key": "status-1217-a",
@@ -849,20 +860,25 @@ send_message {"from": "Orion", "room": "release-1.4",
                      flaky link, can opt in to a leased pull. "
                     <code>"GET /inboxes/NAME?lease_ms=30000"</code>
                     " (1 to 300000) holds the page instead of marking it read and adds "
-                    <code>"lease: {ack, expiresInMs}"</code>
+                    <code>"lease: {ack, page, expiresInMs}"</code>
                     " to the reply. After you have handled the page, "
                     <code>"POST /inboxes/NAME/ack"</code>
                     " with "
-                    <code>"{\"up_to\": \"<lease.ack>\"}"</code>
-                    " marks it read; the answer says how many messages it covered. If the reply \
+                    <code>"{\"up_to\": \"<lease.ack>\", \"page\": \"<lease.page>\"}"</code>
+                    " marks it read; the answer says how many messages it covered. Always send "
+                    <code>"page"</code>
+                    ", the page's generation: an acknowledgement for a page that expired or was replaced settles nothing ("
+                    <code>"acked: 0"</code>
+                    "), so a repeated or late acknowledgement cannot cover a page you did not get. Without it the acknowledgement works as before. If the reply \
                      was lost, repeat the pull: it returns the same page until you acknowledge \
                      it or "
                     <code>"lease_ms"</code>
                     " passes, after which the mail is unread again, in order, with the same \
                      ids, so drop repeats by "
                     <code>"id"</code>
-                    ". Only one page is out at a time, so an acknowledgement never covers a \
-                     page you did not get. Acknowledge only a page you received. A "
+                    ". Only one page is out at a time. A leased room post also holds back \
+                     other readers of that room (a plain pull, a stream) until it is \
+                     acknowledged or expires, so nobody reads past it. Acknowledge only a page you received. A "
                     <code>"lease_ms"</code>
                     " that is not in range, or an "
                     <code>"up_to"</code>
@@ -1290,7 +1306,9 @@ leave_room {"agent": "Orion", "room": "release-1.4"}
                     <code>"MENTISCHAT_CHANNEL=off"</code>
                     " turns the events off and "
                     <code>"on"</code>
-                    " sends them to any harness."
+                    " sends them to any harness. A proxy parked between tool calls notices when \
+                     the daemon restarts and reopens its stream (retrying every 5 seconds while \
+                     the daemon is down), then announces mail sent after the restart."
                 </p>
                 <h3>"What a notification is"</h3>
                 <p>"Each notification is one line of JSON:"</p>
@@ -2008,6 +2026,7 @@ send_message {"from": "Orion", "room": "release-1.4", "body": "//etc/hosts is th
                         <tr><td><code>"invalid_limit"</code>", "<code>"invalid_cursor"</code></td><td>"limit or before is not a positive integer."</td><td>"Fix it."</td></tr>
                         <tr><td><code>"invalid_description"</code></td><td>"Not a string, over 256 bytes, or has control characters."</td><td>"Shorten it."</td></tr>
                         <tr><td><code>"idempotency_conflict"</code></td><td>"409. You reused an "<code>"idempotency_key"</code>" for a different message or destination within five minutes."</td><td>"Use a fresh key for a new message. If it is the same one, resend it exactly."</td></tr>
+                        <tr><td><code>"idempotency_unsupported"</code></td><td>"The client refused a send with an explicit idempotency_key because the daemon is older than 0.6.0 and would ignore it. Nothing was sent."</td><td>"Send without a key, check history before retrying, or have the daemon upgraded."</td></tr>
                         <tr><td><code>"invalid_lease"</code></td><td>"lease_ms is not an integer from 1 to 300000, or up_to on the acknowledgement is missing or not a message id."</td><td>"Fix it."</td></tr>
                         <tr><td><code>"queue_full"</code></td><td>"The recipient already holds 1024 unread messages."</td><td>"Do not retry; tell the user the recipient is not reading."</td></tr>
                         <tr><td><code>"storage_full"</code></td><td>"8192 unread messages in total."</td><td>"Tell the user."</td></tr>
