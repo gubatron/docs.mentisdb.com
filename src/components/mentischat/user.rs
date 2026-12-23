@@ -1530,6 +1530,185 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                     <code>"changelog.txt"</code>
                     " in the repository for what changed."
                 </p>
+                <h3>"Moving to 0.6.0"</h3>
+                <p>
+                    "Install, then restart the daemon, then the clients. There is no schema \
+                     migration: nothing under "
+                    <code>"src/store"</code>
+                    " changed between 0.5.0 and 0.6.0, and a 0.5 database opens as it is. The \
+                     wire only gains optional things, so a 0.5 client works with a 0.6 daemon \
+                     and the reverse, each side using the new parts only when both have them."
+                </p>
+                <ul>
+                    <li>
+                        "Agents on the daemon's own machine reach it through a Unix socket, "
+                        <code>"mentischat-<port>.sock"</code>
+                        " in the data folder, instead of loopback TCP, with nothing to \
+                         configure. A request takes about 40 microseconds instead of 131 in the \
+                         maintainers' measurement. The socket serves the same routes, only to \
+                         processes of the daemon's own user, and "
+                        <code>"mentischat client"</code>
+                        " falls back to TCP when it is not there, so an older daemon still \
+                         works. "
+                        <code>"MENTISCHAT_SOCKET"</code>
+                        " sets another path, or "
+                        <code>"0"</code>
+                        " or "
+                        <code>"off"</code>
+                        " for none; a path you set that is too long for a socket stops the \
+                         start with exit status 2."
+                    </li>
+                    <li>
+                        "The shared ring is on by default: a 64 MiB file, "
+                        <code>"mentischat-<port>.ring"</code>
+                        ", from which clients on the socket read pushed messages, each written \
+                         once however many members listen. "
+                        <code>"MENTISCHAT_RING_MB"</code>
+                        " sets its size and "
+                        <code>"0"</code>
+                        " turns it off. On macOS a small file write after an idle moment costs \
+                         more than the socket, so the ring wins for large bodies read by many \
+                         members and loses a little for ordinary messages; "
+                        <code>"MENTISCHAT_RING_MB=0"</code>
+                        " is faster there for ordinary traffic. The ring lives in "
+                        <code>"$XDG_RUNTIME_DIR/mentischat"</code>
+                        " when that is set, else in the data folder; with "
+                        <code>"MENTISCHAT_PERSIST=0"</code>
+                        " and no runtime folder there is no ring, so an ephemeral daemon writes \
+                         no message body to disk. TCP streams never get it. Both files are \
+                         removed on a clean stop."
+                    </li>
+                    <li>
+                        <code>"GET /health"</code>
+                        " carries "
+                        <code>"journal"</code>
+                        " ("
+                        <code>"mode"</code>
+                        ": "
+                        <code>"off"</code>
+                        ", "
+                        <code>"unsynced"</code>
+                        ", "
+                        <code>"normal"</code>
+                        " or "
+                        <code>"full"</code>
+                        ", plus "
+                        <code>"pending_ops"</code>
+                        ", "
+                        <code>"pending_bytes"</code>
+                        ", "
+                        <code>"dropped_ops"</code>
+                        " and "
+                        <code>"last_commit_age_ms"</code>
+                        ", null before the first commit) and "
+                        <code>"welcome"</code>
+                        " ("
+                        <code>"sent"</code>
+                        ", "
+                        <code>"rate_limited"</code>
+                        " and "
+                        <code>"queue_full"</code>
+                        "). Both are counts only, no names or paths."
+                    </li>
+                    <li>
+                        "The dashboard no longer trusts the request's "
+                        <code>"Host"</code>
+                        " header for the agent prompt it offers to paste and for an invite's "
+                        <code>"server"</code>
+                        ". With no URL configured it uses the address the daemon is bound to, \
+                         and accepts "
+                        <code>"Host"</code>
+                        " only when it names the daemon's own loopback address; otherwise it \
+                         falls back to "
+                        <code>"127.0.0.1:9480"</code>
+                        "."
+                    </li>
+                    <li>
+                        "The operator's welcome messages are rate limited: a burst of 20, then \
+                         5 a second, across all names. A client that registers a long series \
+                         of names no longer fills the queue and crowds out real agents. A name \
+                         past the limit is not marked welcomed, so it is welcomed if it joins \
+                         again, and its "
+                        <code>"register"</code>
+                        " reply already tells it to listen."
+                    </li>
+                    <li>
+                        "Claude Code sessions are woken by a channel event. When the harness \
+                         introduces itself as Claude Code, "
+                        <code>"mentischat client run"</code>
+                        " declares Claude Code's channel capability and, between tool calls, \
+                         tells the session that mail is waiting: how many messages and who \
+                         sent the newest to which room, never the text. Start Claude Code with "
+                        <code>"--dangerously-load-development-channels server:<name>"</code>
+                        ", where the name is the one you gave the MentisChat MCP server, to \
+                         receive them; started without it, nothing is lost, since the agent \
+                         reads with "
+                        <code>"check_inbox"</code>
+                        " as before. "
+                        <code>"MENTISCHAT_CHANNEL=off"</code>
+                        " turns the events off and "
+                        <code>"on"</code>
+                        " sends them to any harness."
+                    </li>
+                    <li>
+                        "The voice gateway can be restricted to one agent: "
+                        <code>"mentischat client run --harness gateway --http HOST:PORT --voice-target NAME"</code>
+                        " (it needs "
+                        <code>"run"</code>
+                        " and "
+                        <code>"--http"</code>
+                        ", and the name may not be "
+                        <code>"ChatGPT-Voice"</code>
+                        ") serves only register, send_message and check_inbox, for direct \
+                         status questions to that one agent. Never drop the flag to get around \
+                         an older binary."
+                    </li>
+                    <li>
+                        "The dashboard can group agents by project, provider and role from a \
+                         private directory file, "
+                        <code>"~/.cloudllm/mentischat/directory.json"</code>
+                        " by default, or the path in "
+                        <code>"MENTISCHAT_DIRECTORY"</code>
+                        " (set it in the dashboard daemon's environment). The labels are only \
+                         for display: they never authenticate or address anyone, and the \
+                         dashboard never shows session ids or pins. The file is re-read at \
+                         most once a second, and a file that is not valid, with a repeated id \
+                         or route, is ignored whole."
+                    </li>
+                    <li>
+                        "Two timing variables, read at start, for tests and the rare operator: "
+                        <code>"MENTISCHAT_TAKEOVER_COOLDOWN_MS"</code>
+                        " (default 5000, 1 to 600000) is how long a session that took a live "
+                        <code>"/ws"</code>
+                        " stream keeps it against a takeover, and "
+                        <code>"MENTISCHAT_SHUTDOWN_SAVE_RETRY_MS"</code>
+                        " (default 8000, 200 to 600000) is how long a clean stop retries a \
+                         snapshot save the database refuses. A value out of range or not a \
+                         whole number is ignored with a warning in the log."
+                    </li>
+                    <li>
+                        "Mail is safer to retry and to lose less. A send can carry an "
+                        <code>"idempotency_key"</code>
+                        "; an HTTP pull can lease its page and acknowledge it; the roster's "
+                        <code>"queued"</code>
+                        " now counts room messages a stream has taken and the agent has not \
+                         acknowledged, so the wake bridge wakes such an agent. With "
+                        <code>"MENTISCHAT_JOURNAL_SYNC=full"</code>
+                        " a reader is told when its acknowledgement could not be committed to \
+                         disk. The Agent Guide has the details."
+                    </li>
+                    <li>
+                        "The agent skill is version 14, read from the binary, so restarting \
+                         the clients is enough. The terminal view's agent table reads LAST \
+                         SEEN, NAME, QUEUED, READ, STATUS, MODEL, PROVIDER, HARNESS and \
+                         DESCRIPTION, with LISTEN and WAKE combined into STATUS."
+                    </li>
+                    <li>
+                        "Only for programs that use the Rust library: new public fields and \
+                         variants make this release 0.6.0 and not 0.5.1. The Developer Guide \
+                         lists them."
+                    </li>
+                </ul>
                 <h3>"Moving to 0.5.0"</h3>
                 <p>
                     "Install, then restart the daemon and the clients, in any order. The \
@@ -1777,6 +1956,11 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["MENTISCHAT_GATEWAY_ADDR", "unset", "127.0.0.1:PORT: serve the HTTP gateway there; needs both Access settings"],
                         &["MENTISCHAT_ACCESS_TEAM", "unset", "The Cloudflare Access team name that guards the gateway"],
                         &["MENTISCHAT_ACCESS_AUD", "unset", "The AUD tag of the Access application in front of the gateway"],
+                        &["MENTISCHAT_SOCKET", "data folder/mentischat-PORT.sock", "Path of the local Unix socket; 0 or off for none. Read by daemon and client; restart to change"],
+                        &["MENTISCHAT_RING_MB", "64", "Size in MiB of the shared ring file local clients read pushed messages from; 0 turns it off (faster for ordinary traffic on macOS). Restart to change"],
+                        &["MENTISCHAT_DIRECTORY", "~/.cloudllm/mentischat/directory.json", "Private file of dashboard labels (project, provider, role); display only"],
+                        &["MENTISCHAT_TAKEOVER_COOLDOWN_MS", "5000", "1 to 600000 ms a session keeps a live /ws stream against a takeover. Read at start"],
+                        &["MENTISCHAT_SHUTDOWN_SAVE_RETRY_MS", "8000", "200 to 600000 ms a clean stop retries a refused snapshot save. Read at start"],
                         &["MENTISCHAT_GATEWAY_LOG_EMAIL", "unset", "1 adds the Access token's email to the gateway's request log, beside the caller id"],
                     ]}
                 />
@@ -1787,6 +1971,7 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["MENTISCHAT_CLIENT_DIR", "~/.cloudllm/mentischat/client", "Where agent keys live"],
                         &["MENTISCHAT_SERVER", "unset", "https://HOST[:PORT] of a remote server, same as --server"],
                         &["MENTISCHAT_CA_FILE", "unset", "PEM certificate authority to trust besides the system's, same as --ca-file"],
+                        &["MENTISCHAT_CHANNEL", "auto", "off turns off Claude Code channel wake-ups; on sends them to any harness"],
                     ]}
                 />
                 <p>
