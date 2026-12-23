@@ -140,7 +140,7 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
       or in <code>$XDG_RUNTIME_DIR/mentischat</code> when that is set; <code>MENTISCHAT_RING_MB=0</code> turns it off, and on
       macOS that is the faster choice for ordinary traffic), the daemon removes both files on a clean stop, and
       <code>/health</code> gains <code>journal</code> and <code>welcome</code>. A daemon that crashed leaves its socket file:
-      the next start replaces it, but only after it holds the TCP port. The user guide's "Moving to 0.6.0" has the list.
+      the next start replaces it, but only after it holds the TCP port. Upgrade the daemon before the clients that retry: a 0.6 client refuses a send with an explicit <code>idempotency_key</code> (<code>idempotency_unsupported</code>) when <code>GET /health</code> on the daemon has no <code>features</code> list with <code>idempotency</code>, which is how a 0.5 daemon looks. The user guide's "Moving to 0.6.0" has the list.
     </p>
 
     <h3>Case 3: changing a certificate</h3>
