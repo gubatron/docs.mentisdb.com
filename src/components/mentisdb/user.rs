@@ -28,7 +28,7 @@ pub fn UserDocs() -> impl IntoView {
                                 <a class="docs-nav-link" href="#chain-topologies">"Chain Topologies"</a>
                                 <a class="docs-nav-link" href="#fleet-coordination">"Fleet Coordination"</a>
                                 <a class="docs-nav-link" href="#skills-registry">"The Skills Registry"</a>
-                                <a class="docs-nav-link" href="#upgrading-0-12-3">"Upgrading to 0.12.3"</a>
+                                <a class="docs-nav-link" href="#upgrading-0-13">"Upgrading to 0.13"</a>
                                 <a class="docs-nav-link" href="#upgrading-0-12-2">"Upgrading to 0.12.2"</a>
                                 <a class="docs-nav-link" href="#upgrading-0-12-1">"Upgrading to 0.12.1"</a>
                                 <a class="docs-nav-link" href="#upgrading-0-12">"Upgrading to 0.12"</a>
@@ -498,6 +498,11 @@ mentisdb agents"#}</code></pre>
                                             <td><code>"MENTISDB_BODY_IDLE_TIMEOUT_SECS"</code></td>
                                             <td><code>"30"</code></td>
                                             <td>"A request body that delivers no data for this long fails with 408; small and anonymous bodies also get a total deadline of twice this, and the minimum rate below applies after a grace period of twice this. Range 1 to 3600; anything else stops the daemon at startup"</td>
+                                        </tr>
+                                        <tr>
+                                            <td><code>"MENTISDB_MAX_CONNECTIONS_PER_PEER"</code></td>
+                                            <td><code>"256"</code></td>
+                                            <td>"Most connections one address may hold open, all listeners together (since 0.13; an IPv6 /64 is one address). 0 turns it off. Loopback is exempt; clients behind one proxy or NAT count as one"</td>
                                         </tr>
                                         <tr>
                                             <td><code>"MENTISDB_MIN_BODY_BYTES_PER_SEC"</code></td>
@@ -1992,7 +1997,7 @@ claude mcp remove mentisdb -s local    # or -s project for a .mcp.json entry"#}<
                                         </tr>
                                         <tr>
                                             <td>"A tool call fails with JSON-RPC " <code>"-32602"</code> " and a message"</td>
-                                            <td>"The request was wrong: an unknown skill or chain, a missing or malformed argument, an unregistered uploader. After 0.12.3 the message says which; before, every such failure read " <code>"Internal server error"</code></td>
+                                            <td>"The request was wrong: an unknown skill or chain, a missing or malformed argument, an unregistered uploader. Since 0.13 the message says which; before, every such failure read " <code>"Internal server error"</code></td>
                                             <td>"Read the message and correct the call. A real server fault still hides its detail; look in the daemon log"</td>
                                         </tr>
                                         <tr>
@@ -2040,6 +2045,28 @@ claude mcp remove mentisdb -s local    # or -s project for a .mcp.json entry"#}<
                                     " (the default) so it is never exposed to the network."
                                 </div>
 
+                                <h3 id="memory-view-3d">"3D Memory View"</h3>
+                                <p>
+                                    "Since 0.13, "<strong>"3D view"</strong>" on a chain's page (or the address "
+                                    <code>"/dashboard#graph/<chain>"</code>") draws the chain as blocks from oldest to \
+                                     newest, with one lane in depth per thought type and height by importance. The \
+                                     hash chain joins the blocks, and arcs show refs and relations. Select a thought to \
+                                     light up everything it links back to and to read it."
+                                </p>
+                                <ul>
+                                    <li>"Drag to orbit, right-drag or Shift-drag to move, wheel or pinch to zoom."</li>
+                                    <li>
+                                        <strong>"Above"</strong>" ("<code>"V"</code>") looks straight down with every \
+                                         lane on screen; dragging then moves around like a map. "
+                                        <strong>"Fit"</strong>" ("<code>"F"</code>") shows the whole chain."
+                                    </li>
+                                    <li>"Filter by type, relation or agent, search, or space the blocks by time instead of order."</li>
+                                    <li>
+                                        "Up to 50,000 thoughts load at once; longer chains open at the newest end and \
+                                         load other ranges on request. It needs a browser with WebGL 2."
+                                    </li>
+                                </ul>
+
     <h3>"PIN Protection"</h3>
                             <p>
                                 "Set "
@@ -2061,6 +2088,23 @@ claude mcp remove mentisdb -s local    # or -s project for a .mcp.json entry"#}<
                                 <code>"GET /dashboard/api/settings"</code>
                                 " reports only whether one is set. Saving settings with the PIN field \
                                  left blank keeps the current PIN."
+                            </p>
+
+                            <h3 id="pin-guard">"Short PINs"</h3>
+                            <p>
+                                "Since 0.13, waiting out the rate limit does not help an attacker. While the PIN has \
+                                 fewer than 12 characters, browsers that never signed in have 100 wrong guesses in \
+                                 total, all together and across restarts. After that only browsers that signed in \
+                                 before may try, and the login page says so. A browser is remembered for a year by a "
+                                <code>"mentisdb_device"</code>" cookie. Command-line clients that send the PIN count \
+                                 as unknown browsers."
+                            </p>
+                            <p>
+                                "If you are locked out on a new browser, set a PIN of 12 or more characters, or delete "
+                                <code>"dashboard-pin-guard.json"</code>" from the data directory, and restart the \
+                                 daemon. New PINs saved from the Settings screen need at least 6 characters; a shorter \
+                                 one you already have keeps working. Changing the PIN forgets every remembered browser. Wrong PINs are logged with the address they came \
+                                 from."
                             </p>
 
                             <h3>"Login Rate Limiting"</h3>
@@ -2389,7 +2433,7 @@ claude mcp remove mentisdb -s local    # or -s project for a .mcp.json entry"#}<
                                         <code>"<MENTISDB_DIR>/.env"</code>
                                         ", written with mode "
                                         <code>"0600"</code>
-                                        " because it can hold the PIN. Since 0.12.3 values are quoted \
+                                        " because it can hold the PIN. Since 0.13 values are quoted \
                                          when needed, the file is replaced atomically, and an empty value deletes the \
                                          line. The daemon loads it at startup after any "
                                         <code>"./.env"</code>
@@ -3808,7 +3852,7 @@ mentisdb migrate purge-backups          # delete preserved originals of finished
 
                                 <h3 id="chain-scoped-skills">"Chain-scoped skills"</h3>
                                 <p>
-                                    "Unreleased, after 0.12.3. The registry is one file for the whole server, but a skill is "
+                                    "Since 0.13. The registry is one file for the whole server, but a skill is "
                                     <strong>"global"</strong>" (every chain sees it) or "<strong>"private to one chain"</strong>
                                     ". A private skill is stored as "<code>"<chain>/<name>"</code>
                                     " (the same name can be global and private to several chains) and only callers acting on \
@@ -3894,10 +3938,10 @@ mentisdb skill list --all-chains --token $GLOBAL_TOKEN"#}</code></pre>
                                     " and restart the daemon."
                                 </p>
 
-                                <h3 id="upgrading-0-12-3">"Upgrading to 0.12.3"</h3>
+                                <h3 id="upgrading-0-13">"Upgrading to 0.13"</h3>
                                 <div class="docs-callout docs-callout-warning">
                                     <strong>"Security notice. "</strong>
-                                    "Before 0.12.3, saving a setting from the dashboard Settings screen could leave a "
+                                    "Before 0.13, saving a setting from the dashboard Settings screen could leave a "
                                     <code>".env"</code>
                                     " file that the daemon only half-loads. The "<code>".env"</code>" parser stops at \
                                      the first line it cannot read and drops every line after it, and a value with a \
@@ -3978,7 +4022,7 @@ mentisdb skill list --all-chains --token $GLOBAL_TOKEN"#}</code></pre>
                                     <li>
                                         <strong>"Revoked tokens lose the event stream. "</strong>
                                         "An MCP client listening on "<code>"GET /"</code>" with a bearer token that \
-                                         is revoked is disconnected within 15 seconds. Before 0.12.3 the stream \
+                                         is revoked is disconnected within 15 seconds. Before 0.13 the stream \
                                          stayed open until the client hung up."
                                     </li>
                                     <li>
@@ -3986,9 +4030,29 @@ mentisdb skill list --all-chains --token $GLOBAL_TOKEN"#}</code></pre>
                                         <code>"source_episode"</code>" and "<code>"entity_type"</code>" filters were \
                                          silently ignored when combined with tags, concepts, thought types, roles or \
                                          agent filters (for example "<code>"--tag foo --source-episode conv-9"</code>
-                                        " returned every "<code>"foo"</code>" thought). Fixed in 0.12.3. The filters \
+                                        " returned every "<code>"foo"</code>" thought). Fixed in 0.13. The filters \
                                          also trim whitespace, so "<code>"\"X \""</code>" finds "<code>"\"X\""</code>
                                         ". Values stored with padding keep it."
+                                    </li>
+                                    <li>
+                                        <strong>"A short dashboard PIN cannot be guessed by patience. "</strong>
+                                        "An existing PIN keeps working. Sign in once from each browser you use, so \
+                                         that it is remembered; see "<a href="#pin-guard">"Short PINs"</a>
+                                        ". New PINs saved from the dashboard need at least 6 characters."
+                                    </li>
+                                    <li>
+                                        <strong>"Limits on requests. "</strong>
+                                        "One address can hold at most 256 connections ("
+                                        <code>"MENTISDB_MAX_CONNECTIONS_PER_PEER"</code>", "<code>"0"</code>
+                                        " turns it off; loopback is exempt), a search filter array takes at most 100 \
+                                         entries, and "<code>"graph.max_depth"</code>" / "<code>"graph.max_visited"</code>
+                                        " at most 32 / 4096. Behind a reverse proxy on another machine, all clients \
+                                         count as one address: raise the limit there."
+                                    </li>
+                                    <li>
+                                        <strong>"A memory scope narrows. "</strong>
+                                        "Asking for scope "<code>"user"</code>" together with tags used to return \
+                                         other scopes' thoughts with those tags. An unknown scope name is now refused."
                                     </li>
                                     <li>
                                         <strong>"Smaller fixes. "</strong>
@@ -4033,7 +4097,7 @@ mentisdb skill list --all-chains --token $GLOBAL_TOKEN"#}</code></pre>
                                         <strong>"source_episode is stored and filterable. "</strong>
                                         "Appends accepted the field and dropped it; thoughts now keep it. Search, \
                                          ranked search, federated search and context bundles take it as an exact-match \
-                                         filter (combined with another filter it was ignored until 0.12.3). See "
+                                         filter (combined with another filter it was ignored until 0.13). See "
                                         <a href="#source-episode">"source_episode"</a>
                                         "."
                                     </li>
@@ -5427,7 +5491,7 @@ mentisdb thought standing --chain project"#}</code></pre>
 
                                 <h3 id="probe-recall">"Multi-hop recall: probe"</h3>
                                 <p>
-                                    "Unreleased, after 0.12.3. Some questions no single memory answers: \"what did the agent who fixed the WAL bug recommend for retries?\" needs two facts joined. "
+                                    "Since 0.13. Some questions no single memory answers: \"what did the agent who fixed the WAL bug recommend for retries?\" needs two facts joined. "
                                     <code>"mentisdb_probe"</code>" (REST "<code>"POST /v1/probe"</code>", CLI "
                                     <code>"mentisdb search probe -p CLUE -p CLUE"</code>
                                     ") takes 1 to 8 short sub-questions, one fact each, and runs each as a ranked search with the shared filters. \
@@ -5600,7 +5664,7 @@ mentisdb thought standing --chain project"#}</code></pre>
                                     <code>"/v1/federated-search"</code>" and "<code>"/v1/context-bundles"</code>
                                     ", and on the matching MCP tools. Lexical search, thought traversal, summary \
                                      candidates and the MEMORY.md export do not take it yet. Combined with another \
-                                     filter (tags, concepts, types, roles, agents), it only worked from 0.12.3; 0.12.2 \
+                                     filter (tags, concepts, types, roles, agents), it only worked from 0.13; 0.12.2 \
                                      silently ignored it in that case."
                                 </p>
                                 <p>

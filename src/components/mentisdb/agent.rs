@@ -284,7 +284,7 @@ claude mcp list"#}</code></pre>
                             <li>
                                 <strong>"A tool call fails with JSON-RPC -32602 and a message:"</strong>
                                 " the request was wrong: an unknown skill or chain, a missing or malformed \
-                                 argument, an unregistered uploader. Since the release after 0.12.3 the message \
+                                 argument, an unregistered uploader. Since 0.13 the message \
                                  says which (earlier servers answered every such failure with "
                                 <code>"Internal server error"</code>
                                 "); read it, fix the call and retry. A real server fault still hides its detail \
@@ -754,7 +754,7 @@ claude mcp list"#}</code></pre>
 
                         <h3 id="probe-recall">"Multi-hop questions: probe, then ask about the entity"</h3>
                         <p>
-                            "Unreleased, after 0.12.3. When no single memory answers a question (\"what did the agent who fixed the WAL \
+                            "Since 0.13. When no single memory answers a question (\"what did the agent who fixed the WAL \
                              bug recommend for retries?\"), split it into short sub-questions, one fact each, and pass them to "
                             <code>"mentisdb_probe"</code>
                             " as "<code>"probes"</code>" (1 to 8, each at most 1000 bytes). Each probe runs as a ranked search with the \
@@ -1109,7 +1109,7 @@ claude mcp list"#}</code></pre>
 
                         <h3 id="chain-scoped-skills">"Chain-scoped skills"</h3>
                         <p>
-                            "Unreleased, after 0.12.3. A skill is either "<strong>"global"</strong>" (every chain sees it) or "
+                            "Since 0.13. A skill is either "<strong>"global"</strong>" (every chain sees it) or "
                             <strong>"private to one chain"</strong>". A private skill's id is "<code>"<chain>/<name>"</code>
                             ", for example "<code>"paulina/file-naming"</code>". Only callers acting on that chain see it in "
                             <code>"mentisdb_list_skills"</code>", "<code>"mentisdb_search_skill"</code>", "
@@ -2022,7 +2022,7 @@ claude mcp list"#}</code></pre>
                             " or "
                             <code>"mentisdb_context_bundles"</code>
                             ". The match is exact, not a prefix or substring, and it combines with other \
-                             filters such as tags or concepts (before 0.12.3 it was silently ignored when \
+                             filters such as tags or concepts (before 0.13 it was silently ignored when \
                              combined). Surrounding whitespace in the value is trimmed."
                         </p>
                         <div class="docs-callout">
@@ -2490,7 +2490,7 @@ claude mcp list"#}</code></pre>
                         // ── mentisdb_probe ───────────────────────────
                         <h3>"mentisdb_probe"</h3>
                         <p>
-                            "Multi-hop recall (unreleased, after 0.12.3). Runs 1 to 8 short clue-probing sub-questions as ranked searches with shared filters; see the retrieval section above for the workflow."
+                            "Multi-hop recall (since 0.13). Runs 1 to 8 short clue-probing sub-questions as ranked searches with shared filters; see the retrieval section above for the workflow."
                         </p>
                         <div class="docs-callout">
                             <pre><code>

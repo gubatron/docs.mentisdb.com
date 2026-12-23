@@ -36,7 +36,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                               Add it to your project:"
                         </p>
                         <div class="code-block">
-                            <code>r#"mentisdb = "0.12.3""#</code>
+                            <code>r#"mentisdb = "0.13.0""#</code>
                         </div>
                         <p>
                             "The minimum supported Rust version is 1.90 ("
@@ -359,7 +359,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 </tr>
                                 <tr>
                                     <td><code>"mentisdb_probe"</code></td>
-                                    <td>"Multi-hop recall: run 1 to 8 short clue-probing sub-questions as ranked searches with shared filters, then return the distinct hits (those several probes reached first), the entity candidates the hits share and each probe's intent signals. Unreleased, after 0.12.3. Lean by default over MCP"</td>
+                                    <td>"Multi-hop recall: run 1 to 8 short clue-probing sub-questions as ranked searches with shared filters, then return the distinct hits (those several probes reached first), the entity candidates the hits share and each probe's intent signals. Unreleased, since 0.13. Lean by default over MCP"</td>
                                     <td><code>"probes"</code>, <code>"limit"</code> (per probe, default 5, at most 25), <code>"chain_key"</code>, <code>"thought_types"</code>, <code>"roles"</code>, <code>"tags_any"</code>, <code>"concepts_any"</code>, <code>"agent_ids"</code>, <code>"since"</code>, <code>"until"</code>, <code>"entity_type"</code>, <code>"include_invalidated"</code>, <code>"compact"</code></td>
                                 </tr>
                                 <tr>
@@ -426,7 +426,7 @@ pub fn DeveloperDocs() -> impl IntoView {
 
                         <h3 id="mcp-tool-errors">"Why a tools/call failed"</h3>
                         <p>
-                            "Unreleased, after 0.12.3. A "<code>"tools/call"</code>" that fails because of the \
+                            "Since 0.13. A "<code>"tools/call"</code>" that fails because of the \
                              request used to reach the agent as "<code>"Internal server error (request id ...)"</code>
                             " whatever the cause, and only the daemon log had the reason. Now a bad or missing thing \
                              (an unknown skill, a malformed argument, an unregistered uploader) is a JSON-RPC "
@@ -554,7 +554,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 <tr>
                                     <td><code>"POST"</code></td>
                                     <td><code>"/v1/probe"</code></td>
-                                    <td>"Multi-hop recall (unreleased, after 0.12.3): body is probes (1 to 8 strings) plus the ranked-search filters; limit is hits per probe. text and offset are refused. Returns probes, results and entities"</td>
+                                    <td>"Multi-hop recall (since 0.13): body is probes (1 to 8 strings) plus the ranked-search filters; limit is hits per probe. text and offset are refused. Returns probes, results and entities"</td>
                                 </tr>
                                 <tr>
                                     <td><code>"POST"</code></td>
@@ -584,7 +584,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 <tr>
                                     <td><code>"POST"</code></td>
                                     <td><code>"/v1/skills/upload"</code></td>
-                                    <td>"Upload a skill version; scope is chain or global (unreleased, after 0.12.3)"</td>
+                                    <td>"Upload a skill version; scope is chain or global (since 0.13)"</td>
                                 </tr>
                                 <tr>
                                     <td><code>"POST"</code></td>
@@ -865,7 +865,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                             <code>"POST /v1/webhooks"</code>
                             " with a chain-scoped token requires a "
                             <code>"chain_key_filter"</code>
-                            " inside its scope. The skill routes are the exception for a chain-scoped token: after 0.12.3 it can \
+                            " inside its scope. The skill routes are the exception for a chain-scoped token: since 0.13 it can \
                              publish, deprecate, revoke and delete skills private to its own chain (a global skill answers 403, \
                              another chain's chain_key answers 401), and only a global token can set "
                             <code>"all_chains"</code>
@@ -1233,11 +1233,11 @@ pub fn DeveloperDocs() -> impl IntoView {
                          </p>
 
                         // ── 0.12 Library Changes ────────────────────────────
-                        <h2 id="0.12">"0.12 Library Changes"</h2>
-                        <h3 id="0.12-unreleased">"After 0.12.3 (unreleased): chain-scoped skills, probe"</h3>
+                        <h2 id="0.13">"0.13 Library Changes"</h2>
+                        <h3 id="0.13.0">"0.13.0: chain-scoped skills, probe, bounded requests"</h3>
                         <p>
-                            "These are in the source tree and the changelog's UNRELEASED entry, not in the published 0.12.3 crate. \
-                             No data migration: the on-disk skill registry format is unchanged."
+                            "No data migration: chains and the on-disk skill registry keep their format. 0.12.3 was never published; \
+                             its changes are part of 0.13.0 and listed below."
                         </p>
                         <ul>
                             <li>
@@ -1264,11 +1264,28 @@ pub fn DeveloperDocs() -> impl IntoView {
                                 <strong>"Error classification. "</strong>
                                 "See "<a href="#mcp-tool-errors">"Why a tools/call failed"</a>"."
                             </li>
+                            <li>
+                                <strong>"Bounded requests. "</strong>
+                                "Every filter array of a search request takes at most 100 entries, and "
+                                <code>"graph.max_depth"</code>" / "<code>"graph.max_visited"</code>" at most "
+                                <code>"server::MAX_GRAPH_DEPTH"</code>" (32) / "<code>"MAX_GRAPH_VISITED"</code>
+                                " (4096) over REST and MCP; the library itself has no such limit. Embedders of the \
+                                 server can cap connections per address with "<code>"ConnectionCap"</code>" and "
+                                <code>"MentisDbServiceConfig::with_connection_cap"</code>"."
+                            </li>
+                            <li>
+                                <strong>"Scope narrows. "</strong>
+                                <code>"with_scope"</code>" is now required on top of every other filter. It used to add "
+                                <code>"scope:x"</code>" to "<code>"tags_any"</code>", which widened a query that had \
+                                 other tags. It no longer edits "<code>"filter.tags_any"</code>"."
+                            </li>
                         </ul>
 
-                        <h3 id="0.12.3">"0.12.3: .env safety, combined filters"</h3>
+                        <h2 id="0.12">"0.12 Library Changes"</h2>
+
+                        <h3 id="0.12.3">"0.12.3, released as part of 0.13.0: .env safety, combined filters"</h3>
                         <p>
-                            "0.12.3 is a hotfix with no data migration and no breaking change. What changed in the library:"
+                            "No data migration and no breaking change. What changed in the library:"
                         </p>
                         <ul>
                             <li>
