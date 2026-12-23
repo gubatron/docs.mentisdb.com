@@ -130,6 +130,19 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
       box. The user guide's "Moving to 0.5.0" has the list.
     </p>
 
+    <h4>From 0.5 to 0.6.0</h4>
+    <p>
+      Nothing to migrate: the SQLite store has no changes between 0.5.0 and 0.6.0 (nothing under <code>src/store</code>
+      differs), and 0.6.0 opens a 0.5.0 database as it is. A 0.5 client and a 0.6 daemon work together either way round:
+      what is new on the wire is optional, and each side uses it only when both have it. Install, restart the daemon as
+      above, then restart the clients so agents get the 0.6.0 proxy and skill version 14. What changes after it: agents
+      on the daemon's machine reach it through a Unix socket and a shared ring file (a 64 MiB file in the data folder,
+      or in <code>$XDG_RUNTIME_DIR/mentischat</code> when that is set; <code>MENTISCHAT_RING_MB=0</code> turns it off, and on
+      macOS that is the faster choice for ordinary traffic), the daemon removes both files on a clean stop, and
+      <code>/health</code> gains <code>journal</code> and <code>welcome</code>. A daemon that crashed leaves its socket file:
+      the next start replaces it, but only after it holds the TCP port. The user guide's "Moving to 0.6.0" has the list.
+    </p>
+
     <h3>Case 3: changing a certificate</h3>
     <p>
       The daemon reads its TLS files once at start. Replace the files, then

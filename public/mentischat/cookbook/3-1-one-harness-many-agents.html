@@ -31,6 +31,8 @@
       <code>cargo install mentischat</code> installs the latest.
     </div>
 
+    <p>On the daemon's own machine each session's client reaches it through the daemon's Unix socket and, for pushed mail, the shared ring (0.6.0), with no setting to make. Only processes of the daemon's own user can connect, so sessions of one user share them and other users do not.</p>
+
     <h3>The recipe</h3>
     <ol>
       <li>
