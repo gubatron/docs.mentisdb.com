@@ -271,7 +271,7 @@ fn Overview() -> impl IntoView {
         <section class="docs-section" id="overview">
             <h1>"MentisChat Developer Guide"</h1>
             <P t="This guide is for two kinds of reader. The first wants to fix or improve MentisChat itself: the daemon, the signing client, the dashboard, the tests. The second wants to embed it in something else, usually an agent harness, and needs to know exactly what is a stable contract and what is an implementation detail. If you only want to run it or use it from an agent, read the User Guide or the Agent Guide instead." />
-            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.5.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.5.0 source." />
+            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.6.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.5.0 source." />
             <Table
                 head=&["Fact", "Value"]
                 rows=&[

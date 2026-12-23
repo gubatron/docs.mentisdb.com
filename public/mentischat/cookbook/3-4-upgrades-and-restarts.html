@@ -205,7 +205,7 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
 <pre><code>cargo install mentischat
 
 # the service files are in the repository, not in the crate
-git clone --depth 1 --branch v0.5.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+git clone --depth 1 --branch v0.6.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
 ~/mentischat/launchd/install.sh
 
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist   # to unload</code></pre>

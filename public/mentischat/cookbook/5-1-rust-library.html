@@ -23,7 +23,7 @@
 
     <h3>Set up</h3>
 <pre><code>[dependencies]
-mentischat = { version = "0.5", default-features = false }
+mentischat = { version = "0.6", default-features = false }
 tokio = { version = "1", features = ["full"] }</code></pre>
     <p><code>default-features = false</code> leaves out the <code>e2e</code> feature, which is the client side (the signing proxy and the OpenMLS stack for encrypted rooms). The engine and the daemon's routers need none of it. Turn it on again if you also use <code>mentischat::client</code> (<a href="5-2-embedding-in-a-harness.html">5.2</a>). The crate needs Rust 1.91 or newer, and it refuses to compile on anything but Unix (macOS and Linux); that is deliberate, for the data directory permissions and signal handling.</p>
     <div class="callout callout-warn"><strong>Trap: 0.5.0 moved to jiff 1.</strong> <code>mentischat::tui::local_clock</code> takes a <code>jiff</code> 1 <code>TimeZone</code> from 0.5.0 (a <code>jiff</code> 0.2 one before). A program that calls it needs <code>jiff = "1"</code> in its own dependencies; one that does not call it changes nothing. That change is why the release is 0.5.0 and not 0.4.1.</div>
