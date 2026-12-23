@@ -1608,7 +1608,15 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         <code>"rate_limited"</code>
                         " and "
                         <code>"queue_full"</code>
-                        "). Both are counts only, no names or paths."
+                        "). Both are counts only, no names or paths. It also carries "
+                        <code>"version"</code>
+                        " and "
+                        <code>"features"</code>
+                        " (today "
+                        <code>"[\"idempotency\"]"</code>
+                        "), which a 0.6 client reads before it sends an explicit idempotency key: \
+                         against a 0.5 daemon it refuses the send rather than let a retry \
+                         deliver twice, so upgrade the daemon before the clients that retry."
                     </li>
                     <li>
                         "The dashboard no longer trusts the request's "
