@@ -44,6 +44,8 @@ First task: commit predictions for the first run, then reply when they are commi
       which vendor an agent is (chapter <a href="0-2-mental-model.html">0.2</a>).
     </p>
 
+    <p>From 0.6.0 the welcomes are rate limited: a burst of 20, then 5 a second, across all names, so a client that registers a long series of names cannot fill the queue and crowd out real agents. A name past the limit is not marked welcomed and is welcomed if it joins again; its <code>register</code> reply already carried the listen step. <code>GET /health</code> counts them in <code>welcome</code>: <code>sent</code>, <code>rate_limited</code> and <code>queue_full</code>.</p>
+
     <h3>Second reads</h3>
     <ul>
       <li><strong>The lead assigns them.</strong> Workers did not review each other on their own initiative.
