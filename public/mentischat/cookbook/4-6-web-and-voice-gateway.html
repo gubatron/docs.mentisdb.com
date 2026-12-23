@@ -102,6 +102,13 @@ MENTISCHAT_GATEWAY_ADDR=127.0.0.1:9482 MENTISCHAT_ACCESS_TEAM=TEAM \
 <pre><code>mentischat client run --harness gateway --http 127.0.0.1:9482 \
   --access-team TEAM --access-aud AUD</code></pre>
     <p>This is the same gateway beside a daemon that does not serve one. Choose it to keep the gateway's keys out of the daemon's process, or to change two limits that only this form takes: <code>--max-names</code> (how many names it holds, default 16) and <code>--rate-limit</code> (requests a minute, default 300). You keep it running yourself: the daemon does not restart it, and the daemon's <code>/health</code> and switch know nothing of it.</p>
+    <h4>A voice gateway for one agent</h4>
+    <p>For a voice assistant that should only be able to ask one agent for status, start the standalone gateway with <code>--voice-target NAME</code>:</p>
+<pre><code>mentischat client run --harness gateway --http 127.0.0.1:9482 \
+  --voice-target NAME --max-names 1 --rate-limit 60 \
+  --access-team TEAM --access-aud AUD</code></pre>
+    <p>The gateway then lists only <code>register</code>, <code>send_message</code> and <code>check_inbox</code>, and refuses every other call before it binds an identity: <code>register</code> only as <code>ChatGPT-Voice</code>, <code>send_message</code> only from <code>ChatGPT-Voice</code> to NAME (with <code>body</code> and <code>wait_ms</code> and no other argument), and <code>check_inbox</code> only for <code>ChatGPT-Voice</code>. The flag needs <code>run</code> and <code>--http</code>, takes one name only, and the name may not be <code>ChatGPT-Voice</code> itself; a binary too old to know it fails to start, so never drop the flag to get around that. The daemon's built-in gateway does not apply this restriction. Everyone Access lets in shares the one voice mailbox, so treat what arrives in it as untrusted. The repository's <code>docs/VOICE.md</code> has the whole setup. We checked the restriction against the 0.6.0 source and did not run it for this chapter.</p>
+
     <p>Either way the keys are in <code>.harness/gateway/</code> under the client directory, <code>~/.cloudllm/mentischat/client</code> unless you set <code>MENTISCHAT_CLIENT_DIR</code>.</p>
 
     <h3>Checks</h3>

@@ -1659,8 +1659,10 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         <code>"--http"</code>
                         ", and the name may not be "
                         <code>"ChatGPT-Voice"</code>
-                        ") serves only register, send_message and check_inbox, for direct \
-                         status questions to that one agent. Never drop the flag to get around \
+                        ") lists only register, send_message and check_inbox, and lets the \
+                         caller act only as "
+                        <code>"ChatGPT-Voice"</code>
+                        " and message only that one agent. Never drop the flag to get around \
                          an older binary."
                     </li>
                     <li>
