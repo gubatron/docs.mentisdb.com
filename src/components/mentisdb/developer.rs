@@ -36,7 +36,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                               Add it to your project:"
                         </p>
                         <div class="code-block">
-                            <code>r#"mentisdb = "0.13.0""#</code>
+                            <code>r#"mentisdb = "0.13.1""#</code>
                         </div>
                         <p>
                             "The minimum supported Rust version is 1.90 ("
@@ -1234,6 +1234,17 @@ pub fn DeveloperDocs() -> impl IntoView {
 
                         // ── 0.12 Library Changes ────────────────────────────
                         <h2 id="0.13">"0.13 Library Changes"</h2>
+                        <h3 id="0.13.1">"0.13.1: dashboard only, no library change"</h3>
+                        <p>
+                            "No data migration and no change to the library, REST or MCP API. The dashboard's own HTTP API changes: \
+                             skill uploads, deprecations, revocations and deletions return 403 while no dashboard PIN is set; "
+                            <code>"POST /dashboard/api/settings"</code>" with a first dashboard PIN returns 403 for a caller that is \
+                             not on the daemon's machine (and "<code>"GET /dashboard/api/settings"</code>" marks the PIN locked for it); "
+                            <code>"GET /dashboard/api/version"</code>" has a new "<code>"pin_set"</code>" field. REST and MCP still \
+                             accept skill changes unless bearer-token access is on: set "
+                            <code>"MENTISDB_BEARER_TOKEN_ACCESS"</code>" before exposing those ports."
+                        </p>
+
                         <h3 id="0.13.0">"0.13.0: chain-scoped skills, probe, bounded requests"</h3>
                         <p>
                             "No data migration: chains and the on-disk skill registry keep their format. 0.12.3 was never published; \
