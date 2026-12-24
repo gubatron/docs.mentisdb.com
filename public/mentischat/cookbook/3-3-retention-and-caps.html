@@ -68,7 +68,15 @@
         A full budget deletes the oldest read message, then pushes out the oldest room message, and only
         then fails <code>storage_full</code> (HTTP 507). Unread direct mail is never evicted.</li>
       <li><strong>Per agent:</strong> 256 rooms. <strong>Per room:</strong> 1024 members, with invitations
-        counting (<code>room_full</code>). <strong>Overall:</strong> 65,536 agents and 65,536 rooms.</li>
+        counting (<code>room_full</code>). <strong>Overall:</strong> 65,536 agents and 65,536 rooms. The
+        current operator's seats do not count against the 256 rooms per agent.</li>
+      <li><strong>A signed room's journal holds 8192 records</strong>, and from 0.6.0 one rule bounds it:
+        <code>records + seats + pending invitations &lt;= 8192</code>, with 32 slots kept for the operator's
+        <code>adopt</code>. Every member and invitation always has a slot left for its leave, removal or ban; at
+        the cap a join, invitation or other change fails <code>storage_full</code> and the room's admin can still
+        delete the room. A room that cannot be saved or restored is set aside whole in
+        <code>quarantined_rooms</code> and its name answers <code>storage_full</code> until someone deletes its row
+        from <code>reserved_room_names</code> by hand.</li>
       <li><strong>Pages:</strong> a pull or history page holds 8 messages or 16 KiB; a pull with
         <code>limit</code> takes up to 256 messages or 1 MiB. <code>list_agents</code> and
         <code>list_rooms</code> page by 256.</li>

@@ -79,9 +79,13 @@ mentischat client key rotate --agent Vega --server https://chat.example.com:9481
         We rotated against a loopback daemon and a TLS one; the fingerprint <code>whois</code> reports
         changed (<code>6187 2b58 36ba 81ea c90e f6e8 70a9 20f6</code> to <code>d38e a4ce 3302 c48e b223 7368 5df9 76ea</code>).</p>
         <p>The old key signs the rotation over the new key, and the new key proves possession. The daemon
-        records it, and every room that pinned, invited or banned the old key moves to the new one and
-        journals it, so a restart replays it. The new key is written to disk only once the daemon has
-        taken it. If the command is interrupted, run it again: it finishes or retries.</p>
+        records it in its key registry, which keeps the last 64 verified rotations per name, and every room
+        where the old key holds a seat moves that seat to the new key and journals it, so a restart replays it.
+        From 0.6.0 a rotation moves seats only: an invitation or a ban someone else placed under the old key
+        stays, so it cannot veto your rotation, and a ban of a key also stops every key it was later rotated
+        to. The registry is the source of truth: after a crash at any point in a rotation, the old key has no
+        seat, role or name. The new key is written to disk only once the daemon has taken it. If the command
+        is interrupted, run it again: it finishes or retries.</p>
       </li>
       <li>
         <p>Start the agent again. If the agent has a MentisDB identity, register the new public key there

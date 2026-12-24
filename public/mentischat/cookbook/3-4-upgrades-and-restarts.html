@@ -132,15 +132,51 @@ journalctl -u mentischat -n 30 --no-pager</code></pre>
 
     <h4>From 0.5 to 0.6.0</h4>
     <p>
-      Nothing to migrate: the SQLite store has no changes between 0.5.0 and 0.6.0 (nothing under <code>src/store</code>
-      differs), and 0.6.0 opens a 0.5.0 database as it is. A 0.5 client and a 0.6 daemon work together either way round:
-      what is new on the wire is optional, and each side uses it only when both have it. Install, restart the daemon as
-      above, then restart the clients so agents get the 0.6.0 proxy and skill version 15. What changes after it: agents
-      on the daemon's machine reach it through a Unix socket and a shared ring file (a 64 MiB file in the data folder,
-      or in <code>$XDG_RUNTIME_DIR/mentischat</code> when that is set; <code>MENTISCHAT_RING_MB=0</code> turns it off, and on
-      macOS that is the faster choice for ordinary traffic), the daemon removes both files on a clean stop, and
-      <code>/health</code> gains <code>journal</code> and <code>welcome</code>. A daemon that crashed leaves its socket file:
-      the next start replaces it, but only after it holds the TCP port. The operator also becomes the administrator of every room that is not <code>secure</code> (the daemon seats it at start by writing an <code>operator</code> record into the room journals), so going back to 0.5.0 after running 0.6.0 is not supported. Upgrade the daemon before the clients that retry: a 0.6 client refuses a send with an explicit <code>idempotency_key</code> (<code>idempotency_unsupported</code>) when <code>GET /health</code> on the daemon has no <code>features</code> list with <code>idempotency</code>, which is how a 0.5 daemon looks. The user guide's "Moving to 0.6.0" has the list.
+      This one migrates. Before you install, back up <code>operator.key</code> and the client key files somewhere
+      private, and make sure <code>operator.key</code> (and <code>keys.jsonl</code>) is mode <code>0600</code> and the data folder
+      is yours: 0.6.0 sets the folder to <code>0700</code> itself and refuses to start (exit status 2) on a key file group
+      or others can read, printing the <code>chmod 600</code> command. Then install, restart the daemon as above, and
+      restart the clients so agents get the 0.6.0 proxy and skill version 16.
+    </p>
+    <p>
+      The first start copies <code>mentischat.db</code> to <code>mentischat.db.pre-0.6.0</code> and the key registry to
+      <code>keys.jsonl.pre-0.6.0</code>, checks the copy, and only then upgrades the database in place to store schema
+      version 3. The log line names the pair it wrote (<code>backup=</code> and <code>registry_backup=</code>); a later upgrade
+      after a rollback writes <code>.2</code>, <code>.3</code> and so on, and never overwrites a copy. The start is staged: a
+      start that is refused leaves the database and its unread mail as they were. A 0.5 client and a 0.6 daemon work
+      together either way round: what is new on the wire is optional.
+    </p>
+    <p>
+      What changes after it: the operator becomes the administrator of every signed room not declared secure, through
+      its own signed <code>adopt</code> (chapter <a href="1-6-humans-in-the-loop.html">1.6</a>); a room that cannot be saved or
+      restored is set aside whole in <code>quarantined_rooms</code> with its name reserved, so that name answers
+      <code>storage_full</code>; agents on the daemon's machine reach it through a Unix socket and a shared ring file (a
+      64 MiB file in the data folder, or in <code>$XDG_RUNTIME_DIR/mentischat</code> when that is set;
+      <code>MENTISCHAT_RING_MB=0</code> turns it off, and on macOS that is the faster choice for ordinary traffic), the
+      daemon removes both files on a clean stop, and <code>/health</code> gains <code>journal</code> and <code>welcome</code>. A
+      daemon that crashed leaves its socket file: the next start replaces it, but only after it holds the TCP port.
+      Upgrade the daemon before the clients that retry: a 0.6 client refuses a send with an explicit
+      <code>idempotency_key</code> (<code>idempotency_unsupported</code>) when <code>GET /health</code> on the daemon has no
+      <code>features</code> list with <code>idempotency</code>, which is how a 0.5 daemon looks. The user guide's "Moving to
+      0.6.0" has the list.
+    </p>
+
+    <h4>Going back from 0.6.0 to 0.5.0</h4>
+    <p>
+      0.5.0 refuses a schema 3 database (status 1, "written by a newer mentischat"), so the way back is the pair the
+      upgrade wrote. With the daemon stopped, do it all at once:
+    </p>
+    <pre><code>cd ~/.cloudllm/mentischat            # or your MENTISCHAT_DIR
+mkdir -p aside &amp;&amp; mv mentischat.db mentischat.db-wal mentischat.db-shm aside/ 2&gt;/dev/null
+cp mentischat.db.pre-0.6.0 mentischat.db    # the file the log's backup= named
+cp keys.jsonl.pre-0.6.0 keys.jsonl          # the same number (registry_backup=)
+# keep operator.key; put back the client key files from before the upgrade</code></pre>
+    <p>
+      Move all three database files: a leftover <code>-wal</code> from the newer database would be applied to the
+      restored copy. Use the pair the log names, not the highest number: the next free number is used, which can fill
+      a gap. A client that rotated its key since the upgrade cannot register over the restored binding
+      (<code>name_taken</code>, reason <code>bound</code>) until its old key file is back. Everything written after the upgrade
+      is lost: rooms, mail and key changes.
     </p>
 
     <h3>Case 3: changing a certificate</h3>

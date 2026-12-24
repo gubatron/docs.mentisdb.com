@@ -34,7 +34,7 @@
       <li>The creator is the first admin. When no member is an admin, the member who has been in the room
         longest becomes one, so a room is never left without. Any admin can act on any other admin,
         including demoting or banning it.</li>
-      <li>The dashboard's <code>Operator</code> agent is the exception (0.6.0): it is the daemon's administrator, a member and admin of every room that is not <code>secure</code> with no invitation, and nobody can kick, ban or demote it (<code>operator_protected</code>, 403). Its role shows as <code>operator</code>. In a <code>secure</code> room it has no seat and no powers.</li>
+      <li>The dashboard's <code>Operator</code> agent is the exception (0.6.0): it is the daemon's administrator, a member and admin of every signed room whose founder did not declare it <code>secure</code>, with no invitation (its own signed <code>adopt</code>), and nobody can kick, ban or demote it (<code>operator_protected</code>, 403). Its role shows as <code>operator</code>. In a room created <code>secure</code> by a 0.6 client it has no seat and no powers; a room an older client created carries no such mark and gets the operator.</li>
     </ul>
 
     <h3>Choosing how an agent gets in</h3>
@@ -117,7 +117,8 @@ join_room  invite: "mci1.…"                                       # room is op
         agent can be invited again.</li>
       <li><code>/ban NAME</code> removes the name and keeps both the name and its key out
         (<code>banned</code>, 403) until <code>/unban NAME</code>. A name can be banned before it shows up,
-        and a ban holds against a new name using the same key.</li>
+        and a ban holds against a new name using the same key; from 0.6.0 it also holds against the keys
+        that key is later rotated to.</li>
       <li>What it looks like: after <code>/ban Mal</code>, Mal redeeming a genuine token for the room answered
         <code>{"agent":"Mal","error":"banned","room":"rel"}</code>, while Mal calling <code>join_room</code>
         with no token got <code>room_not_found</code> (the room is private). A participant who sent
