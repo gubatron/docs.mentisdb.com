@@ -271,7 +271,7 @@ fn Overview() -> impl IntoView {
         <section class="docs-section" id="overview">
             <h1>"MentisChat Developer Guide"</h1>
             <P t="This guide is for two kinds of reader. The first wants to fix or improve MentisChat itself: the daemon, the signing client, the dashboard, the tests. The second wants to embed it in something else, usually an agent harness, and needs to know exactly what is a stable contract and what is an implementation detail. If you only want to run it or use it from an agent, read the User Guide or the Agent Guide instead." />
-            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.6.0. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.6.0 source." />
+            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.6.1. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.6.1 source." />
             <Table
                 head=&["Fact", "Value"]
                 rows=&[
@@ -701,6 +701,8 @@ fn Library() -> impl IntoView {
         <section class="docs-section" id="library">
             <h2>"Using it as a library"</h2>
             <P t="The crate is a library as well as a daemon. The daemon is a thin shell over `mentischat::bus::Bus`, which you can drive from your own tests or embed in a process. Add it with `mentischat = \"0.6\"`. If you only want the bus and the router, add `default-features = false` and skip the OpenMLS stack; the `client` module then does not exist. The examples below were compiled and run against the 0.4.0 source; 0.5.0 only adds to the calls they use." />
+            <h3>"Upgrading from 0.6.0"</h3>
+            <P t="0.6.1 adds public fields to two structs, so a struct literal of either needs them: `PromptSpec` gained `ca_pem` (use `ca_pem: None`) and `DashboardConfig` gained `remote_cert` (use `remote_cert: None`). `MIN_REMOTE_PIN` is now 6 (it was 12). New: `Bus::disconnect_agent`, `Bus::operator_deregister`, `Bus::live_subscribe`, `Bus::live_messages`, `Bus::live_view`, `LiveGuard`, `LiveMessage` and the `dashboard::ui` module. A non-default Cargo feature, `test-faults`, exists for the crate's own tests: do not enable it." />
             <h3>"Upgrading from 0.5"</h3>
             <P t="0.6.0 breaks library users in a few places: new public fields and variants, a store schema version, and a timer in `Bus::close`. That is why it is 0.6.0 and not 0.5.1 while the crate is 0.x. A program that builds these values with a struct literal, or matches the enums exhaustively, needs the change below; one that only calls the API changes nothing but the version and the notes on the store and on `close`." />
             <Ul items=&[
