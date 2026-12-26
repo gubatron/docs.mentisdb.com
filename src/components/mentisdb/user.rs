@@ -1665,6 +1665,11 @@ mentisdb"#}</code></pre>
                                             <td><code>"mentisdb bearertoken create team-agent --chain alice --chain shared"</code></td>
                                             <td>"Only REST and MCP calls that operate on one of those chains, including publishing and managing skills private to those chains (see "<a href="#chain-scoped-skills">"Chain-scoped skills"</a>"). Server-wide operations require a global token."</td>
                                         </tr>
+                                        <tr>
+                                            <td><code>"chain:<key>;read:<key>"</code></td>
+                                            <td><code>"mentisdb bearertoken create project-agent --read shared-rules --chain project-a"</code></td>
+                                            <td>"Since 0.14.0: reads and searches the "<code>"--read"</code>" chains, reads and writes the "<code>"--chain"</code>" ones. Any change to a read-only chain is refused with an error that names it (403 over REST, a tool error over MCP), and so is superseding, correcting or invalidating one of its thoughts from another chain. Other links to its thoughts are allowed."</td>
+                                        </tr>
                                     </tbody>
                                 </table>
                                 <p>
@@ -1716,6 +1721,7 @@ mentisdb bearertoken create --global admin-laptop
 mentisdb bearertoken create --chain alice alice-agent
 mentisdb bearertoken create bob-agent --chain bob
 mentisdb bearertoken create team-agent --chain alice --chain shared
+mentisdb bearertoken create project-agent --read shared-rules --chain project-a
 mentisdb bearertoken list
 mentisdb bearertoken list --chain alice
 mentisdb bearertoken list --chain alice --chain shared

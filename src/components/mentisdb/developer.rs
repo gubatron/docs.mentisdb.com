@@ -36,7 +36,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                               Add it to your project:"
                         </p>
                         <div class="code-block">
-                            <code>r#"mentisdb = "0.13.1""#</code>
+                            <code>r#"mentisdb = "0.14.0""#</code>
                         </div>
                         <p>
                             "The minimum supported Rust version is 1.90 ("
@@ -1233,7 +1233,22 @@ pub fn DeveloperDocs() -> impl IntoView {
                          </p>
 
                         // ── 0.12 Library Changes ────────────────────────────
-                        <h2 id="0.13">"0.13 Library Changes"</h2>
+                        <h2 id="0.13">"0.13 and 0.14 Library Changes"</h2>
+                        <h3 id="0.14.0">"0.14.0: read-only chains per token, and a token security fix"</h3>
+                        <p>
+                            <strong>"Security: "</strong>
+                            "the holder of a chain-limited bearer token could reach chains outside its limit, up to changing or \
+                             deleting them. Upgrade daemons that give such tokens to callers you do not fully trust. While bearer \
+                             tokens are on, request bodies and MCP tool arguments must be JSON objects; anything else gets 400. \
+                             No data migration."
+                        </p>
+                        <p>
+                            "The public enum "<code>"BearerTokenScope"</code>" has a new variant, "<code>"ChainAccess"</code>", so an \
+                             exhaustive "<code>"match"</code>" needs a new arm. Build it with "<code>"with_read_only"</code>". "
+                            <code>"allows_chain"</code>" and "<code>"chain_keys"</code>" mean full access; "<code>"allows_read"</code>", "
+                            <code>"is_read_only"</code>", "<code>"read_only_chain_keys"</code>" and "<code>"sole_chain"</code>" are new."
+                        </p>
+
                         <h3 id="0.13.1">"0.13.1: dashboard only, no library change"</h3>
                         <p>
                             "No data migration and no change to the library, REST or MCP API. The dashboard's own HTTP API changes: \
