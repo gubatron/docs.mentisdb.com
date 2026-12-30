@@ -111,7 +111,7 @@ sudo -u ubuntu -H /home/ubuntu/.cargo/bin/mentischat check-config</code></pre>
       <li>
         <p><strong>Install the systemd unit</strong> (it is in the repository, not in the crate) and start it:</p>
 <pre><code>sudo curl -fsSL -o /etc/systemd/system/mentischat.service \
-  https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.7.9/systemd/mentischat.service
+  https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.8.10/systemd/mentischat.service
 sudo systemctl daemon-reload && sudo systemctl enable --now mentischat</code></pre>
         <p>The unit runs as <code>ubuntu</code> with <code>ExecStart=/home/ubuntu/.cargo/bin/mentischat</code>
         and <code>ReadWritePaths=/home/ubuntu/.cloudllm</code>; edit <code>User</code>,
