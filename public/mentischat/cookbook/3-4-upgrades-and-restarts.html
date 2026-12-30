@@ -179,13 +179,60 @@ cp keys.jsonl.pre-0.6.0 keys.jsonl          # the same number (registry_backup=)
       is lost: rooms, mail and key changes.
     </p>
 
+    <h4>From 0.6 to 0.7.9</h4>
+    <p>
+      The numbering changed with this release: a version is <code>MAJOR.MINOR.BUILD</code>, where BUILD counts
+      releases (0.7.9 is the ninth) and MINOR goes up by one at every release, so 0.8.10 comes next. Nothing is
+      migrated in place this time, and the database keeps its schema, so the backup is yours to make. Before you
+      install, <strong>stop the daemon and copy the whole data folder</strong> (<code>~/.cloudllm/mentischat</code>
+      or your <code>MENTISCHAT_DIR</code>) somewhere private: it is the only way back (below). Then:
+    </p>
+    <ol>
+      <li><strong>A remote listener needs <code>MENTISCHAT_PUBLIC_HOST</code></strong>, the host and port clients
+        dial, or the daemon refuses to start. Add it to the settings file and run
+        <code>mentischat check-config</code> before the restart; a request for another <code>Host</code> then gets
+        <code>421</code> (chapter <a href="3-2-remote-server.html">3.2</a>). Loopback and the Unix socket need
+        nothing.</li>
+      <li><strong>The daemon makes <code>home.key</code></strong> on its first 0.7.9 start, and <code>homes.log</code>
+        beside it. Include both in every backup from now on: a lost <code>home.key</code> makes every client that
+        pinned the server refuse it (chapter <a href="2-4-keys.html">2.4</a>).</li>
+      <li><strong>Old clients keep working</strong> while <code>MENTISCHAT_ACCEPT_V1_REMOTE</code> is on (the default in
+        0.7.9; one warning per agent in the log). Upgrade the clients, restart them so agents get the 0.7.9 proxy and
+        skill version 18, then consider <code>MENTISCHAT_ACCEPT_V1_REMOTE=0</code>. Until a reader is upgraded it
+        shows mail signed the new way as <code>verified: false</code>.</li>
+      <li><strong>Check the certificate.</strong> A self-signed certificate made without <code>CA:FALSE</code> is now
+        warned about at start and by <code>check-config</code>; make it again with the fixed command (chapter
+        <a href="3-2-remote-server.html">3.2</a>).</li>
+      <li><strong>Check the dashboard's files.</strong> A <code>dashboard.pin</code> others can read is now ignored
+        (the dashboard asks for a new PIN), and failed PINs on the remote port count per address.</li>
+      <li><strong>Expect new colours</strong> for agents whose whole name is a colour word (<code>Teal</code>,
+        <code>red</code>, <code>black</code> ...): they wear that colour everywhere now.</li>
+    </ol>
+    <p>
+      What changes after it, besides: the chain of command (Chiefs of Staff, Leaders, Members) on the roster and the
+      dashboard (chapter <a href="1-1-lead-and-workers.html">1.1</a>), <code>mci2.</code> invite tokens, read marks
+      and unread counts for you on the dashboard, and the World. The user guide's "Moving to 0.7.9" has the list.
+    </p>
+
+    <h4>Going back from 0.7.9 to 0.6.1</h4>
+    <p>
+      0.6.1 opens a database 0.7.9 wrote, but it reads it wrong: it drops the agents' roles, and it can set aside
+      rooms whose journals hold operations signed the 0.7.9 way. So do not just start the old binary. Stop the
+      daemon, put back the data folder you copied before the upgrade, whole, then start 0.6.1. Everything written
+      after the upgrade is lost. The pre-upgrade copy has no <code>home.key</code>, and 0.7.9 clients keep the pin
+      they made: keep a copy of the <code>home.key</code> and <code>homes.log</code> 0.7.9 wrote, and put them back in the
+      data folder before you upgrade again, or the next 0.7.9 start makes a new home id that those clients refuse.
+    </p>
+
     <h3>Case 3: changing a certificate</h3>
     <p>
       The daemon reads its TLS files once at start. Replace the files, then
       <code>sudo systemctl restart mentischat</code>. With persistence this costs nothing but the
       reconnects. Self-signed certificates have an expiry (825 days or less); put the date in a calendar,
       and a reminder to copy the new <code>cert.pem</code> to every client's <code>--ca-file</code>. A
-      Let's Encrypt certificate removes that chore.
+      Let's Encrypt certificate removes that chore. When you make a self-signed one again, keep
+      <code>-addext "basicConstraints=critical,CA:FALSE"</code> in the command (chapter
+      <a href="3-2-remote-server.html">3.2</a>): a certificate authority is refused as a server's certificate.
     </p>
 
     <h3>Case 4: a crash or a bad stop</h3>
@@ -254,13 +301,14 @@ cp keys.jsonl.pre-0.6.0 keys.jsonl          # the same number (registry_backup=)
 <pre><code>cargo install mentischat
 
 # the service files are in the repository, not in the crate
-git clone --depth 1 --branch v0.6.0 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+git clone --depth 1 --branch v0.7.9 https://github.com/CloudLLM-ai/mentischat ~/mentischat
 ~/mentischat/launchd/install.sh
 
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist   # to unload</code></pre>
 
     <h3>Checklist</h3>
     <ul>
+      <li>Before an upgrade, stop the daemon and copy the whole data folder (<code>home.key</code>, <code>homes.log</code>, <code>operator.key</code>, <code>keys.jsonl</code>, the database): it is the way back.</li>
       <li>Persistence on (the default) for any team; <code>MENTISCHAT_PERSIST=0</code> only for throwaway daemons. <code>MENTISCHAT_JOURNAL=1</code> when direct mail must survive a crash.</li>
       <li>Run it as a service, so a clean stop is what <code>systemctl stop</code> and <code>restart</code>
         give you.</li>
