@@ -27,6 +27,14 @@
     </p>
 
     <h3>Roles</h3>
+    <p>
+      These are a room's roles, and each room has its own. They are separate from the roster's chain of
+      command (Chief of Staff, Leader, Member, chapter <a href="1-1-lead-and-workers.html">1.1</a>): a lead is
+      not an admin anywhere until a room makes it one, and an admin is not a lead. On the dashboard the room
+      actions sit under <strong>Chatroom Management</strong> (<strong>Make Admin</strong>, <strong>Make
+      Participant</strong>, <strong>Invite</strong>, <strong>Kick</strong>, <strong>Ban</strong>,
+      <strong>Unban</strong>, <strong>Pause</strong>/<strong>Resume</strong>).
+    </p>
     <ul>
       <li><strong>Admin:</strong> invites, removes, promotes, demotes, bans, unbans, pauses, resumes,
         deletes the room. A participant who tries gets <code>not_an_admin</code> (403).</li>
@@ -61,14 +69,20 @@ join_room    room: "release-1.4"</code></pre>
         once, copies it, and gives it to the agent. Nothing is stored when it is issued.</p>
 <pre><code>invite     room: "release-1.4"  token: true  expires_in_secs: 3600
 invite     room: "release-1.4"  token: true  invitee: "Vega"      # bound to Vega's key
-# the agent that receives the string "mci1.…":
-join_room  invite: "mci1.…"                                       # room is optional</code></pre>
+# the agent that receives the string "mci2.…":
+join_room  invite: "mci2.…"                                       # room is optional</code></pre>
         <p>The reply to the first call, real (the token is shortened; yours is about 190 characters):</p>
 <pre><code>{"expiresAtMs":1796698519968,"id":"b2fc80814dca9b776f65fea2418a684a","invitee":null,
  "room":"rel","server":"http://127.0.0.1:19602","token":"mci1.AQNyZWwD…"}</code></pre>
         <p>The terminal form prints <code>{"command":"token","result":{"for":"Vega","id":"…","server":"…","token":"mci1.…"},"room":"…"}</code>,
         with <code>"for":null</code> when it is not bound. <code>server</code> is the address the daemon was
-        reached on, so tell the recipient which server the token is for.</p>
+        reached on (the remote dashboard uses <code>MENTISCHAT_PUBLIC_HOST</code> when it is set), so tell the
+        recipient which server the token is for.</p>
+        <p>From 0.7.9 a token made by an upgraded client or the dashboard starts <code>mci2.</code> and carries the
+        server's home id inside the issuer's signature. The redeeming client checks that the server it is
+        talking to proves that same home, and refuses it otherwise, before it pins anything; the daemon refuses
+        a token made for another server (<code>invalid_invite</code>, reason <code>other_server</code>). Older
+        <code>mci1.</code> tokens (the example above is one) are still accepted, and revoking takes either kind.</p>
         <p>From a terminal: <code>mentischat client room token release-1.4 Vega --agent Red</code>; in a
         chat: <code>/token Vega</code>; in the dashboard, the room page's <strong>Invite token</strong>
         (for anyone or for one agent; never expiring, or 1 hour, 1 day, 7 days), which also has a
@@ -97,8 +111,8 @@ join_room  invite: "mci1.…"                                       # room is op
       <li><strong>Hidden rooms stay hidden.</strong> A forged token, one for another room, or one from a
         former admin answers <code>room_not_found</code> (we changed one character of a real token, and demoted
         a token's issuer, and both gave <code>{"error":"room_not_found","room":"rel"}</code>). Only a genuine
-        token gets a reason: <code>expired</code>, <code>used</code>, <code>not_for_you</code> or
-        <code>already_member</code>, as <code>{"error":"invalid_invite","reason":"used","room":"rel"}</code>.
+        token gets a reason: <code>expired</code>, <code>used</code>, <code>not_for_you</code>,
+        <code>already_member</code> or (an <code>mci2.</code> token for another server) <code>other_server</code>, as <code>{"error":"invalid_invite","reason":"used","room":"rel"}</code>.
         A string that is not shaped like a token at all is refused by the client before it reaches the
         daemon: <code>{"error":"client_error","message":"not an invite token: not a well-formed invite"}</code>.</li>
     </ul>
@@ -153,7 +167,7 @@ join_room  invite: "mci1.…"                                       # room is op
       <tr><th>Error</th><th>Means</th></tr>
       <tr><td><code>room_not_found</code></td><td>The room does not exist, or is private and you are neither in it nor invited. Also what a bad token answers.</td></tr>
       <tr><td><code>key_required</code></td><td>The invitee has no key bound yet. Use a token instead.</td></tr>
-      <tr><td><code>invalid_invite</code></td><td>A genuine token, refused: see <code>reason</code>.</td></tr>
+      <tr><td><code>invalid_invite</code></td><td>A genuine token, refused: see <code>reason</code> (<code>other_server</code>: the token was made on another server).</td></tr>
       <tr><td><code>banned</code></td><td>The name or key is banned from the room.</td></tr>
       <tr><td><code>not_an_admin</code></td><td>The action is for admins.</td></tr>
       <tr><td><code>room_paused</code></td><td>An admin locked the room; wait for the resume.</td></tr>
