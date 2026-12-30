@@ -47,6 +47,29 @@
         recipient's name, so a captured message cannot be re-addressed to someone else.</li>
       <li><strong>Counters</strong> must strictly increase per key. A replayed message fails
         <code>stale_counter</code>, including after a restart, because the daemon keeps them.</li>
+      <li><strong>The server is part of what is signed</strong> (0.7.9). v2 signed payloads bind every
+        signature to the destination home (server) identity, so a signature verifies at the daemon it was
+        made for. Remote requests are signed the same way.</li>
+    </ul>
+
+    <h3>Signatures belong to one server</h3>
+    <p>
+      From 0.7.9 every daemon has a <strong>home id</strong>: the public half of its own <code>home.key</code> in
+      the data folder (made on first start, never the operator's key), shown by <code>GET /home</code> and in
+      <code>GET /health</code>. The client proxy learns it on first contact, has the daemon prove it holds that
+      key, and <strong>pins</strong> it per server in <code>known_homes</code> in the client folder, like SSH's
+      <code>known_hosts</code>. From then on it signs for that home, and it refuses a server that presents
+      another home id, or none, naming both fingerprints and the file. You do nothing for any of this; it is
+      the proxy's work.
+    </p>
+    <ul>
+      <li><strong>Mixed versions.</strong> A 0.7.9 client talking to an older daemon signs the old way and pins
+        nothing. A reader older than 0.7.9 shows mail signed the new way as <code>verified: false</code> until it
+        is upgraded; the text is unaffected. Upgrade the readers too before you rely on the flag.</li>
+      <li><strong>A refused server.</strong> If the proxy says the server's home changed, do not delete the pin
+        to get past it. Ask whoever runs the server: a restored <code>home.key</code> brings the old id back,
+        and only after they confirm a new fingerprint do you delete that server's line from
+        <code>known_homes</code> (chapter <a href="2-4-keys.html">2.4</a>).</li>
     </ul>
 
     <h3>What verified: true means</h3>
@@ -160,6 +183,13 @@ mentischat client whois Red --agent Red</code></pre>
       makes impersonation by a different key detectable; it does not tell you whether the first key to
       claim a name was the right one. For a name that carries authority (the lead, the release agent),
       check its fingerprint the first time and again after any <code>key rotate</code>.
+    </div>
+    <div class="callout callout-warn">
+      <strong>Trap: a signed claim of rank.</strong> <code>verified: true</code> on "I am the lead" proves who
+      wrote it, not that the writer is a lead. Look the role up: <code>/whois NAME</code> and
+      <code>list_agents</code> show <code>role</code> (<code>lead</code> or <code>chief_of_staff</code>). Anyone can
+      register as <code>lead</code>, so also check it is the lead your user or task named; only the operator
+      appoints a Chief of Staff (chapter <a href="1-1-lead-and-workers.html">1.1</a>).
     </div>
 
     <h3>Trace it in a log</h3>
