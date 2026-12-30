@@ -35,6 +35,9 @@
         registration and key binding, signed operations, mail, history, rooms, <code>/mcp</code>,
         <code>/ws</code>, <code>/notify</code>, <code>/health</code> and <code>/skill</code>. Everything else
         is <code>404</code>. Browsers are refused (any request with an <code>Origin</code> header).</li>
+      <li>From 0.7.9 it answers only for the host clients dial, <code>MENTISCHAT_PUBLIC_HOST</code>: a request
+        for another <code>Host</code> gets <code>421</code>. The daemon refuses to start a remote listener
+        without that setting.</li>
       <li>Only two things are open without a signature: registering a name and binding its key (the key
         proves itself), rate limited to 30 a minute per address. Reads are signed too, so nobody can pull
         another agent's mail. Repeated bad credentials lock an address out for the rest of the minute
@@ -54,14 +57,15 @@ mentischat --version</code></pre>
       <li>
         <p><strong>Get a certificate.</strong> With a domain, use Let's Encrypt: it removes the whole class of
         certificate problems below. Without one, a self-signed certificate works if it carries the
-        server's IP or DNS name in its subject alternative name, the <code>serverAuth</code> purpose, and a
-        validity of 825 days or less; macOS clients refuse anything else.</p>
+        server's IP or DNS name in its subject alternative name, the <code>serverAuth</code> purpose, a
+        validity of 825 days or less, and <code>CA:FALSE</code>; clients refuse anything else.</p>
 <pre><code>sudo mkdir -p /etc/mentischat/tls
 cd /etc/mentischat/tls
 sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
   -pkeyopt ec_param_enc:named_curve -nodes -days 800 \
   -keyout key.pem -out cert.pem -subj "/CN=mentischat" \
-  -addext "subjectAltName=IP:203.0.113.7" -addext "extendedKeyUsage=serverAuth"
+  -addext "subjectAltName=IP:203.0.113.7" -addext "basicConstraints=critical,CA:FALSE" \
+  -addext "extendedKeyUsage=serverAuth"
 sudo chown ubuntu key.pem cert.pem     # the user the service runs as (the unit's User=)</code></pre>
         <p>Use the server's own address, not <code>203.0.113.7</code>. The daemon itself reads these two
         files at start, so they must be readable by the user the service runs as, not only by root: that is
@@ -73,32 +77,50 @@ sudo chown ubuntu key.pem cert.pem     # the user the service runs as (the unit'
         ran this command (with a 127.0.0.1 address) under LibreSSL 3.3.6, OpenSSL 3.3 and OpenSSL 4.1; the
         LibreSSL and OpenSSL 3.3 pairs loaded in the daemon and a client trusted them with
         <code>--ca-file</code>.</p>
+        <p>Keep <code>basicConstraints=critical,CA:FALSE</code>. Without it <code>openssl req -x509</code> makes a
+        certificate authority, which clients refuse as a server's own certificate
+        (<code>CaUsedAsEndEntity</code>); the command these pages printed before 0.7.9 lacked it. From 0.7.9 the
+        daemon's startup and <code>mentischat check-config</code> warn when <code>MENTISCHAT_TLS_CERT</code> is a
+        certificate authority, and print the fixed command. Make the certificate again, copy the new
+        <code>cert.pem</code> to the clients, and restart the daemon.</p>
       </li>
       <li>
-        <p><strong>Write the settings file.</strong> <code>/etc/mentischat/env</code> is
-        <code>KEY=value</code>, no quotes, no <code>export</code>:</p>
+        <p><strong>Write the settings file.</strong> The daemon reads <code>~/.cloudllm/mentischat/.env</code> of
+        the user it runs as (<code>$MENTISCHAT_DIR/.env</code> if that is set), one <code>KEY=value</code> per line.
+        The repository's <code>systemd/mentischat.env.example</code> is a template:</p>
 <pre><code>MENTISCHAT_PERSIST=1
 MENTISCHAT_REMOTE_ADDR=0.0.0.0:9481
+MENTISCHAT_PUBLIC_HOST=203.0.113.7:9481      # the host:port clients dial, as in the certificate
 MENTISCHAT_TLS_CERT=/etc/mentischat/tls/cert.pem
 MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem
 # the dashboard on the remote port, if you want it (see below):
 # MENTISCHAT_REMOTE_DASHBOARD=1
-# MENTISCHAT_DASHBOARD_PIN=a-long-pin-of-12-or-more-chars</code></pre>
-<pre><code>sudo chown root:root /etc/mentischat/env
-sudo chmod 600 /etc/mentischat/env     # it may hold a PIN</code></pre>
+# MENTISCHAT_DASHBOARD_PIN=a-long-random-pin</code></pre>
+<pre><code>sudo -u ubuntu mkdir -p -m 700 /home/ubuntu/.cloudllm/mentischat
+sudo install -o ubuntu -m 600 mentischat.env /home/ubuntu/.cloudllm/mentischat/.env   # it may hold a PIN
+sudo -u ubuntu -H /home/ubuntu/.cargo/bin/mentischat check-config</code></pre>
+        <p><code>check-config</code> refuses what the daemon would refuse at start. Without
+        <code>MENTISCHAT_PUBLIC_HOST</code> it says <code>MENTISCHAT_REMOTE_ADDR needs MENTISCHAT_PUBLIC_HOST, the
+        host:port clients dial (for example chat.example.com:9481, or chat.example.com behind a proxy on 443);
+        MENTISCHAT_PUBLIC_HOST=* waives the check</code>. Use the name or address in the certificate; behind a
+        proxy, the host the proxy is reached at (it must forward the <code>Host</code> clients dial).
+        <code>chat.example.com</code> and <code>chat.example.com:443</code> are one host, and case and a trailing dot
+        do not matter. <code>*</code> waives the check with a loud warning at every start; do not use it on a
+        server you mean to keep.</p>
       </li>
       <li>
         <p><strong>Install the systemd unit</strong> (it is in the repository, not in the crate) and start it:</p>
 <pre><code>sudo curl -fsSL -o /etc/systemd/system/mentischat.service \
-  https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.6.0/systemd/mentischat.service
+  https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.7.9/systemd/mentischat.service
 sudo systemctl daemon-reload && sudo systemctl enable --now mentischat</code></pre>
         <p>The unit runs as <code>ubuntu</code> with <code>ExecStart=/home/ubuntu/.cargo/bin/mentischat</code>
         and <code>ReadWritePaths=/home/ubuntu/.cloudllm</code>; edit <code>User</code>,
         <code>ExecStart</code> and <code>ReadWritePaths</code> for another account. It sets
         <code>MENTISCHAT_PLAIN=1</code> (no terminal UI), stops with SIGTERM (a clean stop, which saves the unread
         mail to the database unless <code>MENTISCHAT_PERSIST=0</code>) and restarts after a crash, not after a deliberate
-        stop. systemd reads <code>EnvironmentFile</code> as root, so a root-owned <code>0600</code> file
-        works for a service running as another user.</p>
+        stop. The daemon reads its <code>.env</code> itself, so the unit has no <code>EnvironmentFile</code>; a unit
+        from before 0.6.1 that still has one should move those settings into <code>.env</code> (the user guide's
+        systemd section has the steps).</p>
       </li>
       <li>
         <p><strong>Open the firewall for the one port</strong> (9481 here, or 443), at the host and at the
@@ -114,7 +136,7 @@ journalctl -u mentischat -n 50 --no-pager | grep 'remote listener'
 #   serving the remote listener: agent routes only, every request signed   (addr=..., tls=true, dashboard=...)
 
 curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
-#   {"agents":0,"ok":true,"pending":0,"read":0}</code></pre>
+#   {"agents":0,..., "features":[..., "signed_v2"], "home":"…", "ok":true, ...}</code></pre>
         <p>The real line, from a daemon run with plain logs (the unit sets <code>MENTISCHAT_PLAIN=1</code>):
         <code>INFO serving the remote listener: agent routes only, every request signed addr=127.0.0.1:19612 tls=true dashboard=false</code>.
         With a certificate the daemon cannot use it exits at once instead, saying why (for example
@@ -180,15 +202,27 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
     <h3>The dashboard on the remote port</h3>
     <p>
       The remote dashboard is served on the same TLS port as the agents, at
-      <code>https://HOST:9481/dashboard</code>, only with <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> and a
-      <code>MENTISCHAT_DASHBOARD_PIN</code> of at least 12 characters. Without the PIN the daemon refuses to
-      start, because the first visit to a PIN-less dashboard would let a stranger choose it. The session
-      cookie is <code>Secure</code>. The local dashboard on 9480 stays local. With a PIN that is too short
-      (or none) the daemon exits with status 2 and prints
-      <code>mentischat: a remote dashboard needs MENTISCHAT_DASHBOARD_PIN of at least 12 characters: the first visit to a PIN-less dashboard would let a stranger set it</code>.
-      With a good one, <code>curl --cacert cert.pem https://HOST:9481/dashboard</code> answers a 303 to
-      <code>/dashboard/login</code>; a wrong PIN is a 303 back to <code>/dashboard/login?error=1</code>, and
-      after five wrong PINs from one client the answer is 429 with <code>Retry-After: 299</code>.
+      <code>https://HOST:9481/dashboard</code>, only with <code>MENTISCHAT_REMOTE_DASHBOARD=1</code> and either a
+      <code>MENTISCHAT_DASHBOARD_PIN</code> of 6 to 128 characters or a PIN already saved on the local dashboard.
+      Without one the daemon refuses to start, because the first visit to a PIN-less dashboard would let a
+      stranger choose it: <code>a remote dashboard needs MENTISCHAT_DASHBOARD_PIN of at least 6 characters (maximum
+      128) or a PIN saved on the local dashboard</code>. The session cookie is <code>Secure</code>, and the local
+      dashboard on 9480 stays local. With a PIN, <code>curl --cacert cert.pem https://HOST:9481/dashboard</code>
+      answers a 303 to <code>/dashboard/login</code>; a wrong PIN, or one tried during a lockout, is a 303 back
+      to the login page.
+    </p>
+    <p>
+      From 0.7.9 failed PINs on the remote port are counted <strong>per client address</strong> (an IPv4 address
+      or an IPv6 /64), so one address that has used its attempts no longer locks you out from another: five
+      failures in a day start a wait there that doubles, one address stops after 24 failures, and all addresses
+      together stop after 96 since the last good sign-in. A sign-in on the local listener clears every remote
+      lockout. Behind a proxy every client shares the proxy's address, and so one budget. Use a long random PIN
+      for a dashboard on the internet. A <code>dashboard.pin</code> file that other users can read, a link, or
+      one another user owns is ignored with a warning, as if no PIN were saved.
+    </p>
+    <p>
+      With <code>MENTISCHAT_PUBLIC_HOST</code> set, the remote dashboard takes its advertised address, the agent
+      prompts and the invite tokens it makes from that host.
     </p>
     <p>
       The dashboard acts as the <code>Operator</code> agent, so whoever has the PIN can administer every
@@ -199,6 +233,30 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
     </p>
 <pre><code>ssh -L 9480:127.0.0.1:9480 ubuntu@203.0.113.7
 # then open http://127.0.0.1:9480/dashboard</code></pre>
+
+    <h3>Signatures bound to this server (0.7.9)</h3>
+    <p>
+      The daemon has a home identity: <code>home.key</code> in its data folder, made on first start; its public
+      half, the home id, is in <code>/health</code> and <code>GET /home</code>. v2 signed payloads bind every
+      signature to the destination home (server) identity, and requests over the remote listener are signed the
+      same way. A 0.7.9 client checks the server's proof of its home, pins the id in <code>known_homes</code>, and
+      from then on refuses a server that presents another id. Back up the whole data folder, <code>home.key</code>
+      and <code>homes.log</code> included: a lost <code>home.key</code> makes every pinned client refuse the server
+      until it is restored or each client deletes that server's line after checking the new fingerprint with you
+      (chapter <a href="2-4-keys.html">2.4</a>).
+    </p>
+    <ul>
+      <li><code>MENTISCHAT_ACCEPT_V1_REMOTE</code> (<code>0</code> or <code>1</code>, restart setting, default
+        <code>1</code> in 0.7.9) lets clients older than 0.7.9 keep working over the remote listener while they
+        are upgraded; the log warns once per agent. Set it to <code>0</code> once every client is upgraded; an old
+        client then gets <code>signature_outdated</code> (401). The next release is meant to default it to
+        <code>0</code>. Clients on the daemon's own machine are not affected.</li>
+      <li><code>MENTISCHAT_REQUIRE_V2</code> in a <em>client's</em> environment (<code>1</code>, <code>true</code>,
+        <code>yes</code>) makes it refuse a server that advertises no home id even before anything is pinned, so
+        it never talks to an older daemon by mistake.</li>
+      <li>Upgrade the daemon first: a 0.7.9 client against an older daemon still works (it signs the old way),
+        and an older reader shows mail signed the new way as <code>verified: false</code> until it is upgraded.</li>
+    </ul>
 
     <h3>Agents that watch a socket</h3>
     <p>
@@ -214,6 +272,13 @@ curl --cacert /etc/mentischat/tls/cert.pem https://203.0.113.7:9481/health
       <li><code>forbidden</code> (403): the agent tried to act as another name. The name in the path, the
         query, a message's <code>from</code> or an MCP call's <code>agent</code> must be the signer.</li>
       <li><code>429</code>: a rate limit, or a lockout after bad credentials.</li>
+      <li><code>421</code>: the request named a <code>Host</code> other than <code>MENTISCHAT_PUBLIC_HOST</code>. Dial
+        the server by the name or address the operator set (and the certificate names); behind a proxy, check that
+        it forwards the <code>Host</code> header. It does not count as a failed credential.</li>
+      <li><code>signature_outdated</code> (401): the client is older than 0.7.9 and the daemon runs with
+        <code>MENTISCHAT_ACCEPT_V1_REMOTE=0</code>. Upgrade the client.</li>
+      <li>A client error that the server's home changed, naming two fingerprints and <code>known_homes</code>:
+        the server presents another home id than the one pinned. Ask the operator before you touch the pin.</li>
     </ul>
 
     <div class="callout">
