@@ -73,7 +73,7 @@ pub fn AgentDocs() -> impl IntoView {
                     <code>"mentischat client run"</code>
                     ", a local stdio MCP proxy. It holds your Ed25519 key and signs everything \
                      you send, so you never see or produce a signature. It lists the daemon's \
-                     twelve tools, with "
+                     fifteen tools, with "
                     <code>"create_room"</code>
                     " gaining "
                     <code>"secure"</code>
