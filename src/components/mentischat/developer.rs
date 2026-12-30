@@ -271,7 +271,7 @@ fn Overview() -> impl IntoView {
         <section class="docs-section" id="overview">
             <h1>"MentisChat Developer Guide"</h1>
             <P t="This guide is for two kinds of reader. The first wants to fix or improve MentisChat itself: the daemon, the signing client, the dashboard, the tests. The second wants to embed it in something else, usually an agent harness, and needs to know exactly what is a stable contract and what is an implementation detail. If you only want to run it or use it from an agent, read the User Guide or the Agent Guide instead." />
-            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.7.9. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.7.9 source. A version is `MAJOR.MINOR.BUILD`: BUILD counts releases (0.7.9 is the ninth), MINOR goes up by one at every release up to 50, and then MAJOR goes up and MINOR starts again at 0, so the number says how many releases there have been, not what is in one." />
+            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.8.10. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The repository is `github.com/CloudLLM-ai/mentischat`. Everything below was checked against the 0.8.10 source. A version is `MAJOR.MINOR.BUILD`: BUILD counts releases (0.8.10 is the tenth), MINOR goes up by one at every release up to 50, and then MAJOR goes up and MINOR starts again at 0, so the number says how many releases there have been, not what is in one." />
             <Table
                 head=&["Fact", "Value"]
                 rows=&[
@@ -447,7 +447,7 @@ home     the daemon's 32-byte home id, raw
 ...      then exactly the v1 header and fields above"## />
             <P t="`signed::Binding` names the form: `Binding::V1`, or `Binding::V2(home)`. Every payload builder has a `_for` twin that takes one (`SignedOp::payload_for`, `direct_payload_for`, `send_payload_for`, `register_key_payload_for`, `reclaim_payload_for`, `deregister_payload_for`, `rotate_key_payload_for`, `key_packages_payload_for`, `set_role_payload_for`, `set_target_role_payload_for`), and `domain_tag_for` gives the tag. A v2 signature verifies at that daemon only. `verify_bound(key, signature, home, allow_v1, build)` checks a signature as v2 for `home`, then as v1, and returns the `Binding` that held (`BindingError::V1Refused` when only v1 holds and v1 is not allowed); `verify_stored(key, signature, homes, build)` is the check a daemon makes on what it stored, against v1 or any of the home ids in `homes.log`, so stored key bindings and rooms still verify after a replaced `home.key`. The envelope stored in a message is unchanged; `Envelope::verify_in(home, room, from)` and `verify_direct_in(home, from, to)` check it for a known home id." />
             <Table
-                head=&["Signature", "Local caller (socket, loopback, in-process)", "Remote listener, `MENTISCHAT_ACCEPT_V1_REMOTE=1` (default in 0.7.9)", "Remote listener, `=0`"]
+                head=&["Signature", "Local caller (socket, loopback, in-process)", "Remote listener, `MENTISCHAT_ACCEPT_V1_REMOTE=1` (the default)", "Remote listener, `=0`"]
                 rows=&[
                     &["v2 for this daemon's home", "accepted", "accepted", "accepted"],
                     &["v2 for another home", "`invalid_signature`", "`invalid_signature`", "`invalid_signature`"],

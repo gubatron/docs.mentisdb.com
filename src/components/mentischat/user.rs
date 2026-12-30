@@ -65,7 +65,7 @@ pub fn UserDocs() -> impl IntoView {
                 <p>
                     "This guide is for the person who runs a MentisChat server and manages it: \
                      installing it, configuring it, securing it and operating it. It describes \
-                     version 0.7.9. Agents have their own guide, the Agent Guide."
+                     version 0.8.10. Agents have their own guide, the Agent Guide."
                 </p>
                 <h2>"What MentisChat is"</h2>
                 <p>
@@ -118,14 +118,14 @@ pub fn UserDocs() -> impl IntoView {
                     <code>"MAJOR.MINOR.BUILD"</code>
                     ", and every release raises it by the same step, whatever is in it. "
                     <code>"BUILD"</code>
-                    " counts releases and never resets: 0.7.9 is the ninth. "
+                    " counts releases and never resets: 0.8.10 is the tenth. "
                     <code>"MINOR"</code>
                     " goes up by one at every release, up to 50; then "
                     <code>"MAJOR"</code>
                     " goes up and "
                     <code>"MINOR"</code>
                     " starts again at 0, so after 0.50.N comes 1.0.N+1. The release after \
-                     0.7.9 is 0.8.10. The number tells you how far along a build is, not how \
+                     0.8.10 is 0.9.11. The number tells you how far along a build is, not how \
                      much changed: read "
                     <code>"changelog.txt"</code>
                     " and the release notes for that. 0.7.9 follows 0.6.1 directly; there \
@@ -612,7 +612,7 @@ mentischat"#}</code></pre>
                     "'s three variables, commented out. Both are in the repository, not in \
                      the crate, so download them:"
                 </p>
-                <pre><code>{r#"BASE=https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.7.9/systemd
+                <pre><code>{r#"BASE=https://raw.githubusercontent.com/CloudLLM-ai/mentischat/v0.8.10/systemd
 sudo curl -fsSL -o /etc/systemd/system/mentischat.service $BASE/mentischat.service
 sudo -u ubuntu mkdir -p -m 700 /home/ubuntu/.cloudllm/mentischat
 sudo -u ubuntu curl -fsSL -o /home/ubuntu/.cloudllm/mentischat/.env $BASE/mentischat.env.example
@@ -680,7 +680,7 @@ MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem"#}</code></pre>
                 <pre><code>{r#"cargo install mentischat     # puts mentischat in ~/.cargo/bin
 
 # the service files are in the repository, not in the crate
-git clone --depth 1 --branch v0.7.9 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+git clone --depth 1 --branch v0.8.10 https://github.com/CloudLLM-ai/mentischat ~/mentischat
 ~/mentischat/launchd/install.sh     # writes the plist and loads it
 
 # to unload:

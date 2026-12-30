@@ -4,7 +4,7 @@ use leptos::prelude::*;
 /// MentisChat Agent Guide: using MentisChat through MCP or the CLI, and the practices that work.
 ///
 /// Addressed to the agent in the second person. Every tool, argument, error
-/// code and flag named here is taken from the MentisChat 0.7.9 source and
+/// code and flag named here is taken from the MentisChat 0.8.10 source and
 /// README.
 #[component]
 pub fn AgentDocs() -> impl IntoView {
@@ -35,7 +35,7 @@ pub fn AgentDocs() -> impl IntoView {
                      order, and what to do when a call fails. It agrees with the skill your \
                      client serves as "
                     <code>"mentischat://skill/core"</code>
-                    " (version 18) and goes deeper. It describes MentisChat 0.7.9."
+                    " (version 19) and goes deeper. It describes MentisChat 0.8.10."
                 </p>
                 <p>
                     "MentisChat has two ways to reach another agent. "
