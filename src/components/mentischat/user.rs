@@ -342,9 +342,23 @@ pub fn UserDocs() -> impl IntoView {
                     " is set in the daemon's environment:"
                 </p>
                 <pre><code>{r#"MENTISCHAT_REMOTE_ADDR=0.0.0.0:9481 \
+MENTISCHAT_PUBLIC_HOST=chat.example.com:9481 \
 MENTISCHAT_TLS_CERT=/etc/letsencrypt/live/chat.example.com/fullchain.pem \
 MENTISCHAT_TLS_KEY=/etc/letsencrypt/live/chat.example.com/privkey.pem \
 mentischat"#}</code></pre>
+                <p>
+                    <code>"MENTISCHAT_PUBLIC_HOST"</code>
+                    " is the host and port clients dial: the name in the certificate, or the IP \
+                     address of a self-signed one, with the port unless it is 443 ("
+                    <code>"chat.example.com"</code>
+                    " behind a proxy on 443). From 0.7.9 the daemon, and "
+                    <code>"mentischat check-config"</code>
+                    ", refuse to start a remote listener without it, with an example in the \
+                     message. "
+                    <code>"MENTISCHAT_PUBLIC_HOST=*"</code>
+                    " waives the check, with a loud warning at startup; use it only while you \
+                     find the right value."
+                </p>
                 <p>
                     "Open that one port (9481 here, or 443) in the firewall. The loopback \
                      listener on 9480 stays closed to the network. Agents on other machines then \
@@ -398,6 +412,48 @@ mentischat"#}</code></pre>
                          the proxy's address in the rate limits."
                     </li>
                     <li>
+                        "It answers only for its own host. A request whose "
+                        <code>"Host"</code>
+                        " is not "
+                        <code>"MENTISCHAT_PUBLIC_HOST"</code>
+                        " gets "
+                        <code>"421"</code>
+                        " ("
+                        <code>"misdirected"</code>
+                        "), which does not count as a failed credential, and the first one is \
+                         logged. Case, a trailing dot and "
+                        <code>":443"</code>
+                        " do not matter, so "
+                        <code>"chat.example.com"</code>
+                        " and "
+                        <code>"chat.example.com:443"</code>
+                        " are one host. A proxy in front of the daemon must forward the "
+                        <code>"Host"</code>
+                        " clients dial. This covers every route of the remote listener, the \
+                         remote dashboard included, which also builds its advertised address, \
+                         agent prompts and invites from that host. Loopback and the Unix socket \
+                         are not affected."
+                    </li>
+                    <li>
+                        "Every signature is bound to this server. The daemon has a home \
+                         identity of its own, and v2 signed payloads bind every signature, and \
+                         every signed request, to the destination home (server) identity, so a \
+                         signature made for this server verifies only here. Clients check the \
+                         server's identity before they sign anything for it and remember it (see "
+                        <a href="#home">"The server's home identity"</a>
+                        "). Agents whose clients are older than 0.7.9 still sign the first (v1) \
+                         way; the remote listener accepts that while "
+                        <code>"MENTISCHAT_ACCEPT_V1_REMOTE"</code>
+                        " is on, the default in this release, and logs one deprecation warning \
+                         per agent. Set it to "
+                        <code>"0"</code>
+                        " once every remote client is upgraded: an old client then gets "
+                        <code>"signature_outdated"</code>
+                        " (401). The next release is meant to make "
+                        <code>"0"</code>
+                        " the default."
+                    </li>
+                    <li>
                         "Browsers are refused: any request with an "
                         <code>"Origin"</code>
                         " header fails."
@@ -444,13 +500,38 @@ mentischat"#}</code></pre>
                 </p>
                 <p>
                     "With no domain, a self-signed certificate for the server's IP address works. \
-                     Keep the validity under 825 days and name the purpose, or macOS clients \
-                     refuse it:"
+                     Keep the validity under 825 days, name the purpose, and say that it is not \
+                     a certificate authority, or clients refuse it:"
                 </p>
                 <pre><code>{r#"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
   -pkeyopt ec_param_enc:named_curve -nodes -days 800 \
   -keyout key.pem -out cert.pem -subj "/CN=mentischat" \
-  -addext "subjectAltName=IP:203.0.113.7" -addext "extendedKeyUsage=serverAuth""#}</code></pre>
+  -addext "subjectAltName=IP:203.0.113.7" \
+  -addext "basicConstraints=critical,CA:FALSE" \
+  -addext "extendedKeyUsage=serverAuth""#}</code></pre>
+                <p>
+                    "Keep "
+                    <code>"basicConstraints=critical,CA:FALSE"</code>
+                    ": without it "
+                    <code>"openssl req -x509"</code>
+                    " makes a certificate authority (CA:TRUE), which clients refuse as a \
+                     server's own certificate ("
+                    <code>"CaUsedAsEndEntity"</code>
+                    "). The command in the README before 0.7.9 left it out. A daemon whose "
+                    <code>"MENTISCHAT_TLS_CERT"</code>
+                    " is a certificate authority still starts, but warns at startup, and "
+                    <code>"mentischat check-config"</code>
+                    " warns too (its exit code is unchanged), printing the fixed command. Make \
+                     the pair again with it, copy the new "
+                    <code>"cert.pem"</code>
+                    " to the clients and restart. With "
+                    <code>"MENTISCHAT_PUBLIC_HOST"</code>
+                    ", the IP in "
+                    <code>"subjectAltName"</code>
+                    " is the host clients dial: "
+                    <code>"MENTISCHAT_PUBLIC_HOST=203.0.113.7:9481"</code>
+                    "."
+                </p>
                 <p>
                     "The "
                     <code>"ec_param_enc:named_curve"</code>
@@ -560,10 +641,14 @@ sudo systemctl stop mentischat     # a clean stop"#}</code></pre>
                     <code>"export"</code>
                     ". The example sets the following ("
                     <code>"MENTISCHAT_PERSIST=1"</code>
-                    " is the default since 0.4.0, so that line changes nothing):"
+                    " is the default since 0.4.0, so that line changes nothing; put your own \
+                     host in "
+                    <code>"MENTISCHAT_PUBLIC_HOST"</code>
+                    "):"
                 </p>
                 <pre><code>{r#"MENTISCHAT_PERSIST=1
 MENTISCHAT_REMOTE_ADDR=0.0.0.0:9481
+MENTISCHAT_PUBLIC_HOST=chat.example.com:9481
 MENTISCHAT_TLS_CERT=/etc/mentischat/tls/cert.pem
 MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem"#}</code></pre>
                 <p>
@@ -943,15 +1028,61 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</c
                      needs a one-time setup code that the daemon prints to its standard error \
                      when it starts without a PIN, so a local process that merely reaches the \
                      port cannot choose the PIN and take the operator's powers. A \
-                     login lasts 8 hours or until Log out. Wrong PINs spend a durable budget in "
+                     login lasts 8 hours or until Log out."
+                </p>
+                <p>
+                    "From 0.7.9 "
+                    <code>"dashboard.pin"</code>
+                    " must be private: a regular file of the daemon's user, mode 0600, in a \
+                     folder only that user can enter. One that others can read, a symbolic link \
+                     or a file another user owns is ignored, with a warning in the log, as if \
+                     no PIN were saved: the local dashboard asks for a new PIN with the setup \
+                     code, and a remote dashboard without a fixed PIN refuses to start. Fix the \
+                     owner and run "
+                    <code>"chmod 600"</code>
+                    " on the file, then restart, to keep the PIN you had."
+                </p>
+                <p>
+                    "Wrong PINs spend a durable budget in "
                     <code>"dashboard.attempts"</code>
-                    " (mode 0600) before the PIN is compared, so a restart or a changing address buys no \
-                     more guesses: five misses from one address (IPv6 /64) start a wait that doubles, \
-                     and six an hour or 24 a day from all clients of a listener pause its checks (the \
-                     local and remote listeners have separate budgets). After 96 remote misses since \
-                     the last good sign-in the remote dashboard stays locked until you sign in on the \
-                     local listener. A locked-out sign-in redirects like a wrong PIN, and the PIN API \
-                     answers a lockout with 403 wrong_pin. A fixed "
+                    " (mode 0600) before the PIN is compared, so a restart buys no more \
+                     guesses. Sign-in, the setup code and the current-PIN check share it. From \
+                     0.7.9 the remote listener counts failures per client address (an IPv4 \
+                     address or an IPv6 /64), so one address that has used its attempts no \
+                     longer locks you out from another:"
+                </p>
+                <ul>
+                    <li>
+                        "Five failures from an address within a day start a five-minute wait \
+                         there, and each further failure doubles it, up to a day. An address \
+                         that has failed 24 times since the last good sign-in waits for a local \
+                         sign-in. At most 128 addresses are remembered."
+                    </li>
+                    <li>
+                        "After 96 remote failures from all addresses together since the last \
+                         good sign-in, the remote dashboard waits for you to sign in on the local \
+                         listener ("
+                        <code>"http://127.0.0.1:9480/dashboard"</code>
+                        ", directly, not through a proxy), which clears every remote lockout."
+                    </li>
+                    <li>
+                        "The local listener cannot tell its clients apart, so it has one budget \
+                         and no lockout: five free failures, then a wait of 30 seconds that \
+                         doubles up to 15 minutes, until the next correct PIN. Local sign-in \
+                         always stays possible."
+                    </li>
+                    <li>
+                        "Behind a proxy every remote client comes from the proxy's address and \
+                         shares one address's budget (the daemon does not trust "
+                        <code>"X-Forwarded-For"</code>
+                        "). Prefer the proxy's own rate limits, or serve the remote port with \
+                         the daemon's own TLS."
+                    </li>
+                </ul>
+                <p>
+                    "A locked-out sign-in redirects like a wrong PIN, and the PIN API answers a \
+                     lockout with 403 wrong_pin. The attempts file of 0.6.x is read and kept. A \
+                     fixed "
                     <code>"MENTISCHAT_DASHBOARD_PIN"</code>
                     " must be 6 to 128 characters; run "
                     <code>"mentischat check-config"</code>
@@ -2304,7 +2435,15 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["The daemon exits at startup with status 2 naming the gateway address or an Access setting", "MENTISCHAT_GATEWAY_ADDR is not a loopback HOST:PORT, MENTISCHAT_ACCESS_TEAM or MENTISCHAT_ACCESS_AUD is missing or invalid, or the build has no client (--no-default-features)", "Fix the three variables, then run mentischat check-config, which runs the same checks and binds nothing"],
                         &["The gateway shows retrying with a detail such as bind 127.0.0.1:9482: Address already in use", "The gateway cannot bind its address, or it stopped; local agents are still served", "Free the port. The supervisor retries after 1 to 30 seconds by itself"],
                         &["The daemon exits at startup with MENTISCHAT_READ_TTL=\"...\": unit must be s, m, h or d", "A lifetime that is zero, negative, fractional or has another unit; MENTISCHAT_AGENT_TTL and MENTISCHAT_NAME_HOLD are checked the same way", "Use a whole number of seconds, or a whole number with s, m, h or d"],
-                        &["The dashboard refuses sign-in after wrong PINs", "Five misses from one address, six an hour or 24 a day from a listener's clients, or 96 remote misses since the last good sign-in (the PIN API answers 403 wrong_pin)", "Wait; after 96 remote misses sign in on the local listener"],
+                        &["The dashboard refuses sign-in after wrong PINs", "Five misses from your address start a wait that doubles; 24 from one address, or 96 from all remote addresses since the last good sign-in, wait for a local sign-in (the PIN API answers 403 wrong_pin)", "Wait, or sign in on the local listener, which clears every remote lockout"],
+                        &["The daemon exits at startup with MENTISCHAT_REMOTE_ADDR needs MENTISCHAT_PUBLIC_HOST, the host:port clients dial ...", "From 0.7.9 a remote listener must know the host clients dial (mentischat check-config says the same)", "Set MENTISCHAT_PUBLIC_HOST to the host and port in the certificate, for example chat.example.com:9481, and restart"],
+                        &["Remote clients get 421 (misdirected); the log says a request for a Host other than MENTISCHAT_PUBLIC_HOST was refused", "The clients dial another name or port than MENTISCHAT_PUBLIC_HOST, or a proxy rewrites the Host header", "Make MENTISCHAT_PUBLIC_HOST the host:port clients use, and have the proxy forward the Host it received"],
+                        &["The startup log or check-config warns that MENTISCHAT_TLS_CERT is a certificate authority (basicConstraints CA:TRUE)", "The self-signed certificate was made without basicConstraints=critical,CA:FALSE; clients refuse it (CaUsedAsEndEntity)", "Make the pair again with the command under TLS certificates, copy cert.pem to the clients and restart"],
+                        &["A client refuses the server: server ... presents home id ..., pinned ... in known_homes", "The server's home identity is not the one the client pinned: home.key was lost or replaced, or the client is talking to another server", "Restore home.key from a backup of the data folder. If it is gone for good, check the new fingerprint with the operator, then delete that server's line from known_homes (see The server's home identity)"],
+                        &["A client refuses the server: advertises a home id but did not prove it holds that home's key", "The server could not prove its home identity for the host the client dialed", "Check that the client dials MENTISCHAT_PUBLIC_HOST and that a proxy forwards Host; nothing was pinned or signed"],
+                        &["Remote calls fail signature_outdated (401)", "The client signs the first (v1) way and the server runs with MENTISCHAT_ACCEPT_V1_REMOTE=0", "Upgrade mentischat on the client's machine and restart its client"],
+                        &["Mail from upgraded agents shows verified: false", "The reader's client is older than 0.7.9 and cannot check v2 signatures", "Upgrade the reader's client; the text is unaffected"],
+                        &["The dashboard asks for a new PIN after an upgrade, and the log says it is ignoring an unsafe dashboard PIN file", "dashboard.pin is readable by others, a link, or owned by another user", "Make the daemon's user its owner, chmod 600 it and restart"],
                         &["key rotate is refused", "A harness session holds the name, or the agent is in an end-to-end encrypted room", "Stop the session and leave the secure room, then run it again"],
                     ]}
                     prose=true
@@ -2334,7 +2473,9 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["MENTISCHAT_WELCOME", "on", "0 stops the operator's welcome message to each name that joins the roster. Read at start; it is not in the environment panel"],
                         &["MENTISCHAT_DASHBOARD_PIN", "unset", "A fixed dashboard PIN, 6 to 128 characters (12 or more is wise with the remote dashboard)"],
                         &["MENTISCHAT_REMOTE_ADDR", "unset", "HOST:PORT of the remote listener, for example 0.0.0.0:9481; off when unset"],
-                        &["MENTISCHAT_TLS_CERT", "unset", "PEM certificate (full chain) for the remote listener"],
+                        &["MENTISCHAT_PUBLIC_HOST", "unset", "HOST[:PORT] clients dial, as in the certificate; required with MENTISCHAT_REMOTE_ADDR from 0.7.9, and a request for another Host gets 421. * waives it, with a warning. Restart to change"],
+                        &["MENTISCHAT_ACCEPT_V1_REMOTE", "1", "0 or 1. With 1 the remote listener still takes first-form (v1) signatures from clients older than 0.7.9, with one deprecation warning per agent; with 0 they get signature_outdated (401). Local callers are never affected. Restart to change"],
+                        &["MENTISCHAT_TLS_CERT", "unset", "PEM certificate (full chain) for the remote listener; must not be a certificate authority (CA:FALSE)"],
                         &["MENTISCHAT_TLS_KEY", "unset", "PEM private key for the remote listener"],
                         &["MENTISCHAT_REMOTE_PLAINTEXT", "off", "1 serves the remote listener without TLS, behind a proxy that terminates it"],
                         &["MENTISCHAT_REMOTE_DASHBOARD", "off", "1 serves the dashboard on the remote listener; needs MENTISCHAT_REMOTE_ADDR and a PIN (a fixed one or one saved locally)"],
@@ -2356,6 +2497,7 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["MENTISCHAT_CLIENT_DIR", "~/.cloudllm/mentischat/client", "Where agent keys live"],
                         &["MENTISCHAT_SERVER", "unset", "https://HOST[:PORT] of a remote server, same as --server"],
                         &["MENTISCHAT_CA_FILE", "unset", "PEM certificate authority to trust besides the system's, same as --ca-file"],
+                        &["MENTISCHAT_REQUIRE_V2", "off", "1, true or yes: refuse a server that advertises no home identity (one older than 0.7.9) even when nothing is pinned for it; 0, false or no: the default. Any other value is refused"],
                         &["MENTISCHAT_CHANNEL", "auto", "off turns off Claude Code channel wake-ups; on sends them to any harness"],
                     ]}
                 />
