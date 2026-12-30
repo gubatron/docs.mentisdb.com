@@ -149,7 +149,9 @@ pub fn UserDocs() -> impl IntoView {
                     <code>"q"</code>
                     ", "
                     <code>"Esc"</code>
-                    " or "
+                    " (both ask "
+                    <code>"Stop mentischat? [y/N]"</code>
+                    " first) or "
                     <code>"Ctrl-C"</code>
                     " stop it cleanly. Without a terminal (a service, a pipe), or with "
                     <code>"MENTISCHAT_PLAIN=1"</code>
@@ -1336,8 +1338,13 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</c
                 <h2>"The terminal view"</h2>
                 <p>
                     "Started from a terminal, the daemon paints a live view with tiles for the \
-                     dashboard URL (click to copy), messages sent, agents and uptime, plus an \
-                     HTTP GATEWAY tile while a gateway is configured. The main pane has three \
+                     dashboard URL (click to copy), messages sent, agents and uptime, plus a \
+                     YOU tile with your unread direct messages (click it for Mail); from 0.7.9 \
+                     there is no HTTP GATEWAY tile, and g still switches the gateway. The \
+                     agents table and counts leave the operator out. Showing a room on the \
+                     Rooms tab marks it read for you up to the newest message on screen, and \
+                     its Members line marks you with a crown and room leaders with an \
+                     asterisk. The main pane has three \
                      tabs, Logs, Rooms and Stats ("
                     <code>"1"</code>
                     ", "
@@ -2413,7 +2420,13 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                 </ol>
                 <p>
                     "Everything written after the upgrade is lost: rooms, mail, roles and key \
-                     changes."
+                     changes. Keep the "
+                    <code>"home.key"</code>
+                    " and "
+                    <code>"homes.log"</code>
+                    " from the folder you moved aside, since the backup has none, and put them \
+                     back before you upgrade again, so the server keeps the home id its clients \
+                     pinned."
                 </p>
                 <h3>"Moving to 0.6.0"</h3>
                 <p>
