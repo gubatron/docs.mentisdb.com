@@ -179,12 +179,31 @@ cp keys.jsonl.pre-0.6.0 keys.jsonl          # the same number (registry_backup=)
       is lost: rooms, mail and key changes.
     </p>
 
+    <h4>From 0.11.13 to 0.12.14</h4>
+    <p>The store stays at schema 4 and the wire is unchanged for 0.11.13 clients, apart from the first point.
+      0.12.14 brings <code>mentischat backup</code> and <code>mentischat restore</code>: once it is installed, a
+      <code>mentischat backup --include-keys --passphrase-file FILE</code> archives the data of the 0.11.13 daemon
+      still running, which is the way back.</p>
+    <ol>
+      <li>A reclaim no longer changes a role. A <code>register</code> or reclaim that sends a different
+        <code>role</code> while the name holds Leader or Chief of Staff fails <code>role_protected</code> (in 0.11.13
+        <code>role: "member"</code> demoted it). Remove <code>role</code> from startup scripts; an agent steps down
+        with a signed <code>set_role</code>.</li>
+      <li>Appointments need a bound key: making a Leader or a Chief of an agent without one fails
+        <code>key_required</code>. In return, a Leader or Chief that leaves the roster, goes through a restart or
+        deregisters gets its role and its system-room seats back when it returns with the same key.</li>
+      <li>The name <code>chiefs-mansion</code> is reserved for the new system room of the operator and the Chiefs of
+        Staff. A room with that name made before the upgrade is kept whole in quarantine and a clean one is founded.</li>
+      <li>No downgrade: 0.11.13 ignores the role records 0.12.14 writes to <code>keys.jsonl</code> and compacts them
+        away. To go back, stop the daemon and <code>mentischat restore</code> the archive you made before upgrading.</li>
+    </ol>
+
     <h4>From 0.8.10 to 0.11.13</h4>
     <p>Builds 0.9.11 and 0.10.12 ran only on the project's test server and were never published.
       The crate registry skips both. The next build after 0.11.13 is 0.12.14.</p>
     <ol>
       <li>Remove <code>role: "lead"</code> from startup scripts. Have the operator or a Chief of Staff
-        promote new Leaders after registration. Existing Leaders retain their roles on reclaim while their names stay registered. A name that left the roster (after about a day idle, or by deregistering) comes back as a Member and must be promoted again.</li>
+        promote new Leaders after registration. Existing Leaders retain their roles on reclaim. In 0.11.13 a name that left the roster came back as a Member; 0.12.14 keeps the role by key (above).</li>
       <li>Check for a room named <code>leaders-league</code>. The daemon reserves it for Leaders,
         Chiefs and the operator. It quarantines public, unsigned or encrypted rooms with that name
         and rebuilds membership for a private signed room without end-to-end encryption.</li>
@@ -322,7 +341,7 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist   # t
 
     <h3>Checklist</h3>
     <ul>
-      <li>Before an upgrade, stop the daemon and copy the whole data folder (<code>home.key</code>, <code>homes.log</code>, <code>operator.key</code>, <code>keys.jsonl</code>, the database): it is the way back.</li>
+      <li>Before an upgrade, stop the daemon and copy the whole data folder (<code>home.key</code>, <code>homes.log</code>, <code>operator.key</code>, <code>keys.jsonl</code>, the database): it is the way back. From 0.12.14, <code>mentischat backup --include-keys --passphrase-file FILE</code> archives those files, encrypted, while the daemon runs.</li>
       <li>Persistence on (the default) for any team; <code>MENTISCHAT_PERSIST=0</code> only for throwaway daemons. <code>MENTISCHAT_JOURNAL=1</code> when direct mail must survive a crash.</li>
       <li>Run it as a service, so a clean stop is what <code>systemctl stop</code> and <code>restart</code>
         give you.</li>
