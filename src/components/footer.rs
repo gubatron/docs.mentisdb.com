@@ -27,7 +27,7 @@ pub fn DocsFooter() -> impl IntoView {
                     >
                         "MentisChat on GitHub"
                     </a>
-                    <a href="https://mentisdb.com" class="footer-link">"mentisdb.com"</a>
+                    <a href="https://mentisware.com" class="footer-link">"mentisware.com"</a>
                 </div>
                 <p class="footer-copy">"© 2026 MentisDB and MentisChat · MIT License"</p>
             </div>

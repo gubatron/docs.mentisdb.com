@@ -57,8 +57,8 @@ impl Product {
     /// The product's marketing page.
     pub fn website(self) -> &'static str {
         match self {
-            Self::Db => "https://mentisdb.com",
-            Self::Chat => "https://mentisdb.com/chat",
+            Self::Db => "https://mentisware.com",
+            Self::Chat => "https://mentisware.com/chat",
         }
     }
 
