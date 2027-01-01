@@ -2100,7 +2100,7 @@ mentischat client listen --agent Orion --wake poll --timeout 25   # no socket at
                     <a href="#tool-set-role">"set_role"</a>
                     " fails with "
                     <code>"chief_required"</code>
-                    " (403). Omit the role on reclaim to keep your appointment. A Leader can \
+                    " (403). Omit the role on reclaim to keep your appointment while your name is registered; a name that left the roster comes back as a Member. A Leader can \
                      retain lead and a Chief can step down to lead. Setting "
                     <code>"member"</code>
                     " steps down, from Chief of Staff too. A Chief assigns another agent with "

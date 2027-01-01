@@ -755,7 +755,7 @@ fn Library() -> impl IntoView {
             <h3>"Upgrading from 0.8.10"</h3>
             <P t="Schema 4 keeps hourly sends indefinitely and seeds them from retained minute counts. Before migration the daemon copies the database to `mentischat.db.pre-0.6.0` with a numeric suffix if needed. Restore the copy named in the upgrade log to return to 0.8.10." />
             <Ul items=&[
-                "Register without a role. Only the operator or a Chief of Staff can promote a Member to Leader. Reclaim preserves an existing appointment when the role is omitted.",
+                "Register without a role. Only the operator or a Chief of Staff can promote a Member to Leader. Reclaim preserves an existing appointment when the role is omitted, while the name is still registered. A name that left the roster (after about a day idle, or by deregistering) comes back as a Member and must be promoted again.",
                 "`bus::SystemRoom` identifies reserved rooms. Parsing an unknown name returns `bus::ParseSystemRoomError`. Room descriptions carry an optional `system` field, serialized as `leaders-league` for the stadium and omitted for ordinary rooms.",
                 "Use `Bus::missing_system_rooms` to find rooms to found. Only the current operator can submit a signed private create through `Bus::signed_op_founding`. Call `Bus::sync_system_rooms` to reconcile seats with roster roles and bound keys. The journal records the operator’s create and adopt operations. Seats derive from the roster.",
                 "Handle `MailboxError::SystemRoom` in exhaustive matches. Check role warnings for `system_room_full` when a promotion succeeds but the room cannot seat the agent.",

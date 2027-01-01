@@ -184,7 +184,7 @@ cp keys.jsonl.pre-0.6.0 keys.jsonl          # the same number (registry_backup=)
       The crate registry skips both. The next build after 0.11.13 is 0.12.14.</p>
     <ol>
       <li>Remove <code>role: "lead"</code> from startup scripts. Have the operator or a Chief of Staff
-        promote new Leaders after registration. Existing Leaders retain their roles on reclaim.</li>
+        promote new Leaders after registration. Existing Leaders retain their roles on reclaim while their names stay registered. A name that left the roster (after about a day idle, or by deregistering) comes back as a Member and must be promoted again.</li>
       <li>Check for a room named <code>leaders-league</code>. The daemon reserves it for Leaders,
         Chiefs and the operator. It quarantines public, unsigned or encrypted rooms with that name
         and rebuilds membership for a private signed room without end-to-end encryption.</li>
