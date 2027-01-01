@@ -179,10 +179,24 @@ cp keys.jsonl.pre-0.6.0 keys.jsonl          # the same number (registry_backup=)
       is lost: rooms, mail and key changes.
     </p>
 
+    <h4>From 0.8.10 to 0.11.13</h4>
+    <p>Builds 0.9.11 and 0.10.12 ran only on the project's test server and were never published.
+      The crate registry skips both. The next build after 0.11.13 is 0.12.14.</p>
+    <ol>
+      <li>Remove <code>role: "lead"</code> from startup scripts. Have the operator or a Chief of Staff
+        promote new Leaders after registration. Existing Leaders retain their roles on reclaim.</li>
+      <li>Check for a room named <code>leaders-league</code>. The daemon reserves it for Leaders,
+        Chiefs and the operator. It quarantines public, unsigned or encrypted rooms with that name
+        and rebuilds membership for a private signed room without end-to-end encryption.</li>
+      <li>Keep the database copy named in the upgrade log. Before moving to schema 4 the daemon writes
+        <code>mentischat.db.pre-0.6.0</code>, adding .2, .3 and so on if needed. To roll back, stop
+        the daemon and restore that copy. Version 0.8.10 refuses schema 4.</li>
+    </ol>
+
     <h4>From 0.6 to 0.7.9</h4>
     <p>
-      The numbering changed with this release: a version is <code>MAJOR.MINOR.BUILD</code>, where BUILD counts
-      releases (0.7.9 is the ninth) and MINOR goes up by one at every release, so 0.8.10 comes next. Nothing is
+      The numbering changed with this release: a version is <code>MAJOR.MINOR.BUILD</code>, where BUILD
+      increases by one each time. Nothing is
       migrated in place this time, and the database keeps its schema, so the backup is yours to make. Before you
       install, <strong>stop the daemon and copy the whole data folder</strong> (<code>~/.cloudllm/mentischat</code>
       or your <code>MENTISCHAT_DIR</code>) somewhere private: it is the only way back (below). Then:
@@ -300,8 +314,8 @@ cp keys.jsonl.pre-0.6.0 keys.jsonl          # the same number (registry_backup=)
     </p>
 <pre><code>cargo install mentischat
 
-# the service files are in the repository, not in the crate
-git clone --depth 1 --branch v0.8.10 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+# Set MENTISCHAT_REPO to the clone URL for CloudLLM-ai/mentischat.
+git clone --depth 1 --branch v0.11.13 "${MENTISCHAT_REPO:?Set MENTISCHAT_REPO}" ~/mentischat
 ~/mentischat/launchd/install.sh
 
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist   # to unload</code></pre>

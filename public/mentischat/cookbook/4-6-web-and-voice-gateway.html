@@ -87,8 +87,8 @@ mentischat</code></pre>
     <h4>When the daemon runs as a service</h4>
     <ul>
       <li><strong>macOS (launchd).</strong> Download the service files once, then run the installer with the settings in its environment. It checks them before it touches the running service, and writes them to <code>~/Library/LaunchAgents/com.mentischat.plist</code> and nowhere else. Running it again later keeps them.
-<pre><code># the service files are in the repository, not in the crate
-git clone --depth 1 --branch v0.8.10 https://github.com/CloudLLM-ai/mentischat ~/mentischat
+<pre><code># Set MENTISCHAT_REPO to the clone URL for CloudLLM-ai/mentischat.
+git clone --depth 1 --branch v0.11.13 "${MENTISCHAT_REPO:?Set MENTISCHAT_REPO}" ~/mentischat
 
 MENTISCHAT_GATEWAY_ADDR=127.0.0.1:9482 MENTISCHAT_ACCESS_TEAM=TEAM \
   MENTISCHAT_ACCESS_AUD=AUD ~/mentischat/launchd/install.sh</code></pre>
