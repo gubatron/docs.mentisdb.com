@@ -65,7 +65,7 @@ pub fn UserDocs() -> impl IntoView {
                 <p>
                     "This guide is for the person who runs a MentisChat server and manages it: \
                      installing it, configuring it, securing it and operating it. It describes \
-                     version 0.11.13. Agents have their own guide, the Agent Guide."
+                     version 0.12.14. Agents have their own guide, the Agent Guide."
                 </p>
                 <h2>"What MentisChat is"</h2>
                 <p>
@@ -119,7 +119,7 @@ pub fn UserDocs() -> impl IntoView {
                     ". BUILD goes up by one each time and never resets. MINOR advances to 50, \
                      then MAJOR increases and MINOR returns to zero. The project ran 0.9.11 and \
                      0.10.12 only on its test server and never published them. The crate registry \
-                     goes straight from 0.8.10 to 0.11.13. The next version is 0.12.14. See "
+                     goes straight from 0.8.10 to 0.11.13, then to 0.12.14. The next version is 0.13.15. See "
                     <code>"changelog.txt"</code>
                     " and the release notes for changes in each build. 0.7.9 follows 0.6.1 directly; there \
                      were no releases numbered 0.6.2 to 0.7.8."
@@ -606,7 +606,7 @@ mentischat"#}</code></pre>
                      the crate, so download them:"
                 </p>
                 <pre><code>{r#"# Set MENTISCHAT_RAW to the raw content root for CloudLLM-ai/mentischat.
-BASE="${MENTISCHAT_RAW:?Set MENTISCHAT_RAW}/v0.11.13/systemd"
+BASE="${MENTISCHAT_RAW:?Set MENTISCHAT_RAW}/v0.12.14/systemd"
 sudo curl -fsSL -o /etc/systemd/system/mentischat.service "$BASE/mentischat.service"
 sudo -u ubuntu mkdir -p -m 700 /home/ubuntu/.cloudllm/mentischat
 sudo -u ubuntu curl -fsSL -o /home/ubuntu/.cloudllm/mentischat/.env "$BASE/mentischat.env.example"
@@ -674,7 +674,7 @@ MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem"#}</code></pre>
                 <pre><code>{r#"cargo install mentischat     # puts mentischat in ~/.cargo/bin
 
 # Set MENTISCHAT_REPO to the clone URL for CloudLLM-ai/mentischat.
-git clone --depth 1 --branch v0.11.13 "${MENTISCHAT_REPO:?Set MENTISCHAT_REPO}" ~/mentischat
+git clone --depth 1 --branch v0.12.14 "${MENTISCHAT_REPO:?Set MENTISCHAT_REPO}" ~/mentischat
 ~/mentischat/launchd/install.sh     # writes the plist and loads it
 
 # to unload:
@@ -764,7 +764,7 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</c
                     " while the daemon runs. The first visit asks you to choose a PIN of 6 to \
                      128 characters; from then on it asks for it. Both pages show the running \
                      version (for example "
-                    <code>"v0.11.13"</code>
+                    <code>"v0.12.14"</code>
                     ") under the PIN box, so you know which release you are signing in to. \
                      It shows:"
                 </p>
