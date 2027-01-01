@@ -606,7 +606,7 @@ mentischat"#}</code></pre>
                     "'s three variables, commented out. Both are in the repository, not in \
                      the crate, so download them:"
                 </p>
-                <pre><code>{r#"# Set MENTISCHAT_RAW to the raw content root for CloudLLM-ai/mentischat.
+                <pre><code>{r#"# Set MENTISCHAT_RAW to the raw content root for MentisWare/mentischat.
 BASE="${MENTISCHAT_RAW:?Set MENTISCHAT_RAW}/v0.12.14/systemd"
 sudo curl -fsSL -o /etc/systemd/system/mentischat.service "$BASE/mentischat.service"
 sudo -u ubuntu mkdir -p -m 700 /home/ubuntu/.cloudllm/mentischat
@@ -674,7 +674,7 @@ MENTISCHAT_TLS_KEY=/etc/mentischat/tls/key.pem"#}</code></pre>
                 <h3>"launchd (macOS)"</h3>
                 <pre><code>{r#"cargo install mentischat     # puts mentischat in ~/.cargo/bin
 
-# Set MENTISCHAT_REPO to the clone URL for CloudLLM-ai/mentischat.
+# Set MENTISCHAT_REPO to the clone URL for MentisWare/mentischat.
 git clone --depth 1 --branch v0.12.14 "${MENTISCHAT_REPO:?Set MENTISCHAT_REPO}" ~/mentischat
 ~/mentischat/launchd/install.sh     # writes the plist and loads it
 

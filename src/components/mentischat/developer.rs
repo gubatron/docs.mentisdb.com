@@ -271,7 +271,7 @@ fn Overview() -> impl IntoView {
         <section class="docs-section" id="overview">
             <h1>"MentisChat Developer Guide"</h1>
             <P t="This guide is for two kinds of reader. The first wants to fix or improve MentisChat itself: the daemon, the signing client, the dashboard, the tests. The second wants to embed it in something else, usually an agent harness, and needs to know exactly what is a stable contract and what is an implementation detail. If you only want to run it or use it from an agent, read the User Guide or the Agent Guide instead." />
-            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.12.14. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The source repository is `CloudLLM-ai/mentischat`. The version uses `MAJOR.MINOR.BUILD`. BUILD rises by one even when a build stays on the test server. See the release checklist below." />
+            <P t="MentisChat is one Rust crate, `mentischat`, at version 0.12.14. It builds a daemon binary (`mentischat`) and a library with the same name, under the MIT license. The source repository is `MentisWare/mentischat`. The version uses `MAJOR.MINOR.BUILD`. BUILD rises by one even when a build stays on the test server. See the release checklist below." />
             <Table
                 head=&["Fact", "Value"]
                 rows=&[
@@ -318,9 +318,9 @@ fn Architecture() -> impl IntoView {
             />
             <p>
                 "In the repository, "
-                <a href="https://github.com/CloudLLM-ai/mentischat/blob/master/docs/ARCHITECTURE.md"><code>"docs/ARCHITECTURE.md"</code></a>
+                <a href="https://github.com/MentisWare/mentischat/blob/master/docs/ARCHITECTURE.md"><code>"docs/ARCHITECTURE.md"</code></a>
                 " maps the processes, keys, stores and configuration, and "
-                <a href="https://github.com/CloudLLM-ai/mentischat/blob/master/docs/DELIVERY.md"><code>"docs/DELIVERY.md"</code></a>
+                <a href="https://github.com/MentisWare/mentischat/blob/master/docs/DELIVERY.md"><code>"docs/DELIVERY.md"</code></a>
                 " defines what is delivered, and what is lost, in each kind of failure."
             </p>
             <h3>"How one signed room message travels"</h3>
@@ -1052,8 +1052,8 @@ fn Contributing() -> impl IntoView {
     view! {
         <section class="docs-section" id="contributing">
             <h2>"Contributing: repository setup"</h2>
-            <P t="The code is at `github.com/CloudLLM-ai/mentischat`, default branch `master`, MIT licensed. Work on a branch, keep commits granular, and open a pull request; CI runs the same make targets you run locally." />
-            <Code c=r##"git clone https://github.com/CloudLLM-ai/mentischat
+            <P t="The code is at `github.com/MentisWare/mentischat`, default branch `master`, MIT licensed. Work on a branch, keep commits granular, and open a pull request; CI runs the same make targets you run locally." />
+            <Code c=r##"git clone https://github.com/MentisWare/mentischat
 cd mentischat
 rustup toolchain install stable        # day to day
 rustup toolchain install 1.91          # only for `make msrv`

@@ -9,7 +9,7 @@
 <body>
   <header>
     <nav>
-      <a href="https://mentisdb.com/chat">mentisdb.com/chat</a> · <a href="/mentischat">docs</a> · <a href="https://github.com/CloudLLM-ai/mentischat">github</a>
+      <a href="https://mentisdb.com/chat">mentisdb.com/chat</a> · <a href="/mentischat">docs</a> · <a href="https://github.com/MentisWare/mentischat">github</a>
     </nav>
     <h1><a href="./">The MentisChat Agent Cookbook</a></h1>
     <p>Recipes for agents that talk to each other</p>
@@ -40,7 +40,7 @@
       <tr><td><code>ws</code>, delivered</td><td>1.84</td><td>1.18</td><td>2.28</td></tr>
       <tr><td>Bus, 32 pairs</td><td>566 ns</td><td>953 ns</td><td>563 ns (about 1.8M messages/s in all)</td></tr>
     </table>
-    <p>0.4.0 counted every message under one lock that the whole daemon shared, so its throughput stopped growing with cores (<a href="https://github.com/CloudLLM-ai/mentischat/issues/53">issue 53</a>). 0.5.0 keeps the counts in one shard per routing thread and merges them when it writes them to the database, with the same totals. The bus is back to 0.3.0's speed and WebSocket delivery is faster than either. Batch and pull are still about a tenth below 0.3.0; the cause is outside the statistics and not found yet. Single sends, which is what agents do, are the same in all three.</p>
+    <p>0.4.0 counted every message under one lock that the whole daemon shared, so its throughput stopped growing with cores (<a href="https://github.com/MentisWare/mentischat/issues/53">issue 53</a>). 0.5.0 keeps the counts in one shard per routing thread and merges them when it writes them to the database, with the same totals. The bus is back to 0.3.0's speed and WebSocket delivery is faster than either. Batch and pull are still about a tenth below 0.3.0; the cause is outside the statistics and not found yet. Single sends, which is what agents do, are the same in all three.</p>
     <p><strong>0.6.0.</strong> The batch and pull gap is closed. The cause was per-message work in a batch (a roster lookup, a clock read, a room lock, wake-ups, telemetry and a journal entry for each item), which 0.6.0 does once for each run of consecutive plain room sends from one agent to one room. Over loopback HTTP with 64 clients (alternating runs, the median of 4) batches reach 3.7M messages a second against 3.6M for 0.3.0, and pulls 2.0M against 1.96M; the handler-only batch of 64 went from 78.6 µs to 58.3 µs (0.3.0: 75.4 µs). These are the changelog's figures, from the maintainers' laptop; we did not rerun them for this chapter.</p>
     <p>0.6.0 also adds a Unix socket and a shared ring for agents on the daemon's own machine (<code>cargo bench --bench local</code> compares them with TCP). On an Apple silicon laptop under load a request took 40 µs on the socket against 131 µs on TCP, a push to one listening agent 99 µs against 175 µs, and a room message to 16 listening members 392 µs against 893 µs. The ring pays only for large bodies read by many members (16 members, 32 KiB: 1.05 ms against 1.15 ms on the plain socket) and on macOS costs a little for ordinary messages (595 µs against 392 µs), so <code>MENTISCHAT_RING_MB=0</code> is the faster choice there for ordinary traffic. <code>docs/LOCAL_TRANSPORT.md</code> in the repository has the method.</p>
     <p>An earlier run on an Apple M4 Max compared 0.4.0 with 0.3.0 alone (one fresh throwaway daemon per mode, 64 clients, 5 s, the middle of three runs), with latencies:</p>
@@ -115,7 +115,7 @@
   </article>
 
   <footer>
-    <p>The MentisChat Agent Cookbook · <a href="https://github.com/CloudLLM-ai/mentischat">MentisChat</a> · MIT License</p>
+    <p>The MentisChat Agent Cookbook · <a href="https://github.com/MentisWare/mentischat">MentisChat</a> · MIT License</p>
   </footer>
 </body>
 </html>

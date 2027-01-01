@@ -1726,7 +1726,7 @@ claude mcp list"#}</code></pre>
                              archive captures your latest work. On a daemon with bearer-token \
                              access enabled, the flush needs a global token in "
                             <code>"MENTISDB_BEARER_TOKEN"</code>
-                            "; otherwise the backup warns and archives the files as they are."
+                            ". Since 0.15.0 a flush that fails stops the backup, and no archive is written."
                         </p>
 
                         <h3>"When to recommend a backup to the user"</h3>

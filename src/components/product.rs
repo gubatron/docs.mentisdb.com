@@ -49,8 +49,8 @@ impl Product {
     /// The product's source repository.
     pub fn github(self) -> &'static str {
         match self {
-            Self::Db => "https://github.com/cloudllm-ai/mentisdb",
-            Self::Chat => "https://github.com/CloudLLM-ai/mentischat",
+            Self::Db => "https://github.com/MentisWare/mentisdb",
+            Self::Chat => "https://github.com/MentisWare/mentischat",
         }
     }
 
@@ -67,7 +67,7 @@ impl Product {
     /// link to it must leave the client-side router (`rel="external"`).
     pub fn cookbook(self) -> &'static str {
         match self {
-            Self::Db => "https://cloudllm-ai.github.io/mentisdb/cookbook/cookbook.html",
+            Self::Db => "https://mentisware.github.io/mentisdb/cookbook/cookbook.html",
             Self::Chat => "/mentischat/cookbook/",
         }
     }

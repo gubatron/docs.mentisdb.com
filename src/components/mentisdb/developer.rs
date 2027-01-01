@@ -17,6 +17,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                             <a href="#rest-api"          class="docs-nav-link">"REST API"</a>
                             <a href="#mcp-server"        class="docs-nav-link">"MCP Server"</a>
                             <a href="#0.8.0"             class="docs-nav-link">"0.8.0 Improvements"</a>
+                            <a href="#0.13"              class="docs-nav-link">"0.13 to 0.15 Library Changes"</a>
                             <a href="#0.12"              class="docs-nav-link">"0.12 Library Changes"</a>
                             <a href="#mentischat"        class="docs-nav-link">"With MentisChat"</a>
                             <a href="#0.11"              class="docs-nav-link">"0.11 Library Changes"</a>
@@ -36,7 +37,7 @@ pub fn DeveloperDocs() -> impl IntoView {
                               Add it to your project:"
                         </p>
                         <div class="code-block">
-                            <code>r#"mentisdb = "0.14.0""#</code>
+                            <code>r#"mentisdb = "0.15.0""#</code>
                         </div>
                         <p>
                             "The minimum supported Rust version is 1.90 ("
@@ -1233,7 +1234,32 @@ pub fn DeveloperDocs() -> impl IntoView {
                          </p>
 
                         // ── 0.12 Library Changes ────────────────────────────
-                        <h2 id="0.13">"0.13 and 0.14 Library Changes"</h2>
+                        <h2 id="0.13">"0.13 to 0.15 Library Changes"</h2>
+                        <h3 id="0.15.0">"0.15.0: deletes that finish, backups you can restore, a new terminal view"</h3>
+                        <p>
+                            <strong>"Security: "</strong>
+                            "deleting or merging a chain never removes files outside its own data directory. If you have copied a \
+                             data directory, upgrade before you delete or merge chains in the copy. No data migration."
+                        </p>
+                        <p>
+                            <strong>"Breaking: "</strong>
+                            "the "<code>"tui"</code>" module changed. "<code>"TuiState"</code>", "<code>"ChainInfo"</code>" and "
+                            <code>"FocusedPane"</code>" have other fields, methods and variants, and the log pane takes "
+                            <code>"tui::LogLine"</code>" values instead of "<code>"String"</code>" in "<code>"TuiLogger::new"</code>", "
+                            <code>"init_tui_logger"</code>" and "<code>"run_tui"</code>". The changelog lists every one."
+                        </p>
+                        <p>
+                            <code>"MentisDb::append_thought"</code>" refuses a thought without content with "
+                            <code>"InvalidInput"</code>", and REST answers 400. "<code>"POST /v1/admin/flush"</code>" answers 500 and \
+                             names the chains it could not flush. New: "<code>"ThoughtInput::check_content"</code>", "
+                            <code>"MentisDb::append_copied_thought"</code>", "<code>"DataDirLock::is_held"</code>", "
+                            <code>"publish_rest_addr"</code>" and "<code>"published_rest_url"</code>"."
+                        </p>
+                        <p>
+                            "The project moved to "<code>"github.com/MentisWare/mentisdb"</code>" and the Docker image to "
+                            <code>"ghcr.io/mentisware/mentisdb"</code>". Old GitHub links redirect; the old image address does not answer."
+                        </p>
+
                         <h3 id="0.14.0">"0.14.0: read-only chains per token, and a token security fix"</h3>
                         <p>
                             <strong>"Security: "</strong>
@@ -1603,7 +1629,7 @@ let config = MentisDbServiceConfig::new("/var/lib/mentisdb".into(), "project", S
                              manager. Full rustdoc is on "
                             <a href="https://docs.rs/mentisdb/latest/mentisdb/" target="_blank" rel="noopener noreferrer">"docs.rs"</a>
                             "; the design of the access model is in "
-                            <a href="https://github.com/CloudLLM-ai/mentisdb/blob/master/docs/CHAIN_ACCESS.md" target="_blank" rel="noopener noreferrer">"docs/CHAIN_ACCESS.md"</a>
+                            <a href="https://github.com/MentisWare/mentisdb/blob/master/docs/CHAIN_ACCESS.md" target="_blank" rel="noopener noreferrer">"docs/CHAIN_ACCESS.md"</a>
                             "."
                         </p>
 
@@ -1823,7 +1849,7 @@ let query = RankedSearchQuery::new()
                             "Full LoCoMo-10P and LongMemEval protocol run on the 0.11 defaults (fresh \
                              ingest, fastembed-minilm): LoCoMo-10P R@10 76.7% (73.5% in 0.10.9.54), \
                              LongMemEval R@5 69.8% (68.0%). See "
-                            <a href="https://github.com/CloudLLM-ai/mentisdb/tree/master/results/benchmarks/2026-11-01-full-protocol" target="_blank" rel="noopener noreferrer">"results/benchmarks/2026-11-01-full-protocol"</a>
+                            <a href="https://github.com/MentisWare/mentisdb/tree/master/results/benchmarks/2026-11-01-full-protocol" target="_blank" rel="noopener noreferrer">"results/benchmarks/2026-11-01-full-protocol"</a>
                             "."
                         </p>
 
@@ -2030,7 +2056,7 @@ let query = RankedSearchQuery::new()
                             "MentisDB is open source under the MIT license."
                         </p>
                         <div class="code-block">
-                            <code>"git clone https://github.com/cloudllm-ai/mentisdb"</code>
+                            <code>"git clone https://github.com/MentisWare/mentisdb"</code>
                         </div>
                         <p>"Run the test suite:"</p>
                         <div class="code-block">
@@ -2041,7 +2067,7 @@ let query = RankedSearchQuery::new()
                             <code>"make bench"</code>
                         </div>
                         <a
-                            href="https://github.com/cloudllm-ai/mentisdb"
+                            href="https://github.com/MentisWare/mentisdb"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="btn-secondary"

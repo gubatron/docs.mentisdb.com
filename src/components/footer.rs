@@ -12,7 +12,7 @@ pub fn DocsFooter() -> impl IntoView {
                     <a href="/mentisdb" class="footer-link">"MentisDB Docs"</a>
                     <a href="/mentischat" class="footer-link">"MentisChat Docs"</a>
                     <a
-                        href="https://github.com/cloudllm-ai/mentisdb"
+                        href="https://github.com/MentisWare/mentisdb"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="footer-link"
@@ -20,7 +20,7 @@ pub fn DocsFooter() -> impl IntoView {
                         "MentisDB on GitHub"
                     </a>
                     <a
-                        href="https://github.com/CloudLLM-ai/mentischat"
+                        href="https://github.com/MentisWare/mentischat"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="footer-link"

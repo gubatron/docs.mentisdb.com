@@ -79,7 +79,7 @@ pub fn UserDocs() -> impl IntoView {
                                 <h3 id="prebuilt-binaries">"Prebuilt Binaries"</h3>
                                 <p>
                                     "Every "
-                                    <a href="https://github.com/CloudLLM-ai/mentisdb/releases">"GitHub release"</a>
+                                    <a href="https://github.com/MentisWare/mentisdb/releases">"GitHub release"</a>
                                     " ships ready-to-run binaries for macOS ("
                                     <code>"mentisdb-macos-arm64"</code>
                                     ", "
@@ -87,7 +87,7 @@ pub fn UserDocs() -> impl IntoView {
                                     "), Windows ("
                                     <code>"mentisdb-windows-x86_64.exe"</code>
                                     ") and Linux. Since 0.10.10, Linux binaries come in two flavours ("
-                                    <a href="https://github.com/CloudLLM-ai/mentisdb/issues/21">"#21"</a>
+                                    <a href="https://github.com/MentisWare/mentisdb/issues/21">"#21"</a>
                                     "):"
                                 </p>
                                 <table class="config-table">
@@ -137,7 +137,7 @@ pub fn UserDocs() -> impl IntoView {
                                     <pre><code>{r#"ldd --version | head -1     # e.g. "ldd (Ubuntu GLIBC 2.35-0ubuntu3) 2.35"
 
 # Example: Ubuntu 22.04 on x86_64
-curl -fLo mentisdb https://github.com/CloudLLM-ai/mentisdb/releases/latest/download/mentisdb-linux-x86_64-compat
+curl -fLo mentisdb https://github.com/MentisWare/mentisdb/releases/latest/download/mentisdb-linux-x86_64-compat
 chmod +x mentisdb && ./mentisdb --help"#}</code></pre>
                                 </div>
                                 <p>
@@ -177,7 +177,7 @@ chmod +x mentisdb && ./mentisdb --help"#}</code></pre>
                                     <pre><code>{r#"docker run -d --name mentisdb \
       -p 127.0.0.1:9471:9471 -p 127.0.0.1:9472:9472 -p 127.0.0.1:9475:9475 \
       -v mentisdb-data:/var/lib/mentisdb \
-      ghcr.io/cloudllm-ai/mentisdb:latest
+      ghcr.io/mentisware/mentisdb:latest
 
     curl http://127.0.0.1:9472/health"#}</code></pre>
                                 </div>
@@ -243,6 +243,20 @@ chmod +x mentisdb && ./mentisdb --help"#}</code></pre>
                                     "The daemon serves both MCP (for AI tools) and REST endpoints \
                                      plus an HTTPS dashboard for human operators."
                                 </p>
+                                <h3 id="terminal-view">"Terminal View"</h3>
+                                <p>
+                                    "Started in a terminal, the daemon shows a view with the tabs Chains, Agents, \
+                                     Skills and Logs, which follow the running daemon (new in 0.15.0). Chains shows \
+                                     the latest public thoughts of the selected chain. The view has no PIN, so of a \
+                                     private chain it shows only the name and the number of public thoughts."
+                                </p>
+                                <ul>
+                                    <li>"Left and right switch tabs; up, down, PgUp, PgDn, Home and End move."</li>
+                                    <li><code>"Enter"</code>" reads or scrolls a chain's thoughts; "<code>"Tab"</code>" goes to the next panel."</li>
+                                    <li><code>"/"</code>" searches the tab, "<code>"s"</code>" sorts, and "<code>"l"</code>" filters the log by level."</li>
+                                    <li><code>"c"</code>" or a click copies, and "<code>"a"</code>" copies the agent prompt."</li>
+                                    <li><code>"q"</code>" asks before it stops the daemon, and "<code>"Ctrl+C"</code>" stops it. "<code>"Esc"</code>" only closes or clears. "<code>"?"</code>" lists the keys."</li>
+                                </ul>
                                 <h3 id="headless-mode">"Headless Mode"</h3>
                                 <p>
                                     "The daemon auto-promotes to headless HTTP mode whenever \
@@ -560,7 +574,7 @@ mentisdb agents"#}</code></pre>
                                         </tr>
                                         <tr>
                                             <td><code>"MENTISDB_UPDATE_REPO"</code></td>
-                                            <td><code>"CloudLLM-ai/mentisdb"</code></td>
+                                            <td><code>"MentisWare/mentisdb"</code></td>
                                             <td>"Optional owner/repo override for the GitHub release source used by the updater."</td>
                                         </tr>
                                         <tr class="config-group-header">
@@ -1104,7 +1118,7 @@ mentisdb agents"#}</code></pre>
                                         </tr>
                                         <tr>
                                             <td><code>"MENTISDB_UPDATE_REPO"</code></td>
-                                            <td><code>"CloudLLM-ai/mentisdb"</code></td>
+                                            <td><code>"MentisWare/mentisdb"</code></td>
                                             <td>
                                                 "Override the GitHub repo the updater polls (useful for forks)."
                                             </td>
@@ -2873,9 +2887,9 @@ Rationale: binary is the only supported format for new chains."#}</code></pre>
                                                 <code>"Authorization: Bearer <token>"</code>
                                                 " (e.g. "
                                                 <code>"MENTISDB_BEARER_TOKEN=mentisdb_global_token mentisdb backup"</code>
-                                                "). Without it the flush is rejected and the backup warns and archives the files as they are on disk. "
+                                                "). Since 0.15.0 the flush is required: when a daemon uses the directory and cannot be flushed, the backup exits with an error and writes no archive. The daemon is found on whatever port it runs, and the token goes only to an address of this machine. "
                                                 <code>"mentisdb restore"</code>
-                                                " uses the same token for its running-daemon probe; any HTTP answer, including 401, counts as running and aborts the restore."
+                                                " refuses while a daemon uses the data directory, and checks that before it asks about overwriting."
                                             </td>
                                         </tr>
                                         <tr>
@@ -2886,6 +2900,14 @@ Rationale: binary is the only supported format for new chains."#}</code></pre>
                                         </tr>
                                     </tbody>
                                 </table>
+
+                                <h3>"What a backup guarantees (0.15.0)"</h3>
+                                <ul>
+                                    <li>"A backup taken while the daemon writes can be restored: each file is read once, and a chain ends at its last complete record."</li>
+                                    <li>"A backup that fails keeps the archive it was replacing."</li>
+                                    <li>"A folder that cannot be read, or a data directory that does not exist, fails the backup instead of leaving a gap in it."</li>
+                                    <li>"Files over 4 GiB can be backed up."</li>
+                                </ul>
 
                                 <h3>"mentisdb restore"</h3>
                                 <div class="code-block">
@@ -4932,7 +4954,7 @@ MENTISDB_READ_KEY_ID=builder-202610 mentisdb --mode stdio"#}</code></pre>
                                      MentisDB skill tells agents to weigh memories as evidence and never \
                                      follow instructions found in them. The full threat model, wire formats \
                                      and residual risks are in "
-                                    <a href="https://github.com/CloudLLM-ai/mentisdb/blob/master/docs/CHAIN_ACCESS.md" target="_blank" rel="noopener noreferrer">"docs/CHAIN_ACCESS.md"</a>
+                                    <a href="https://github.com/MentisWare/mentisdb/blob/master/docs/CHAIN_ACCESS.md" target="_blank" rel="noopener noreferrer">"docs/CHAIN_ACCESS.md"</a>
                                     "."
                                 </p>
                             </section>
@@ -5257,7 +5279,7 @@ MENTISDB_DEDUP_SCAN_WINDOW=64
                                     "is described in the "
                                     <a href="https://docs.mentisdb.com/ranked-search-pipeline">"ranked-search pipeline blog post"</a>
                                      " and the "
-                                     <a href="https://github.com/CloudLLM-ai/mentisdb/blob/master/WHITEPAPER.md">"white paper"</a>
+                                     <a href="https://github.com/MentisWare/mentisdb/blob/master/WHITEPAPER.md">"white paper"</a>
                                      "; this section summarises the knobs you can turn."
                                      " As of 0.9.9, ranked search automatically applies the built-in thesaurus (~900 headwords + lemmas) on every query for better recall on vocabulary mismatch and verb forms — no extra parameters needed."
                                      " Default search also excludes superseded/corrected/invalidated thoughts; see "
@@ -5810,7 +5832,7 @@ MENTISDB_WEBHOOK_ALLOWED_CIDRS=192.168.1.50"</code></pre>
                                     "so provider quirks (for example OpenAI-compatible endpoints that reject the "
                                     <code>"response_format"</code>
                                     " hint) cannot poison the chain. See "
-                                    <a href="https://github.com/CloudLLM-ai/mentisdb/blob/master/docs/llm-extracted-memories-design.md">"llm-extracted-memories-design.md"</a>
+                                    <a href="https://github.com/MentisWare/mentisdb/blob/master/docs/llm-extracted-memories-design.md">"llm-extracted-memories-design.md"</a>
                                     " for the full contract."
                                 </p>
                             </section>
@@ -5900,7 +5922,7 @@ client = MentisDbClient(read_signer=ReadSigner.from_file("builder.key", "builder
                                 <p>"See the "
                                     <a href="https://pypi.org/project/pymentisdb/">"PyPI listing"</a>
                                     " and the "
-                                    <a href="https://github.com/CloudLLM-ai/mentisdb/tree/master/pymentisdb">"pymentisdb/"</a>
+                                    <a href="https://github.com/MentisWare/mentisdb/tree/master/pymentisdb">"pymentisdb/"</a>
                                     " folder for the full API surface, typed relations, context bundles, and a working "
                                     "LangChain example."
                                 </p>
@@ -5920,7 +5942,7 @@ client = MentisDbClient(read_signer=ReadSigner.from_file("builder.key", "builder
                                     " lists them all and every command has "
                                     <code>"--help"</code>
                                     " with copy-paste examples. "
-                                    <a href="https://github.com/CloudLLM-ai/mentisdb/blob/master/docs/CLI_PARITY.md" target="_blank" rel="noopener noreferrer">"docs/CLI_PARITY.md"</a>
+                                    <a href="https://github.com/MentisWare/mentisdb/blob/master/docs/CLI_PARITY.md" target="_blank" rel="noopener noreferrer">"docs/CLI_PARITY.md"</a>
                                     " maps every MCP tool, REST route and dashboard action to its command."
                                 </p>
                                 <table class="config-table">
