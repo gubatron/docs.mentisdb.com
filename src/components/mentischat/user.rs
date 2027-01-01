@@ -53,6 +53,7 @@ pub fn UserDocs() -> impl IntoView {
         ("keys", "Keys"),
         ("retention", "Retention, caps, capacity"),
         ("persistence", "Persistence and restarts"),
+        ("backups", "Backup and restore"),
         ("upgrades", "Upgrades"),
         ("trust", "Trust model"),
         ("troubleshooting", "Troubleshooting"),
@@ -868,6 +869,13 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.mentischat.plist"#}</c
                     <li>
                         <strong>"Logs: "</strong>
                         "the daemon's log, newest first; click an entry to see all of it."
+                    </li>
+                    <li>
+                        <strong>"Backups: "</strong>
+                        "create, download, delete and restore server backups, with or without \
+                         the server's keys (see "
+                        <a href="#backups-page">"The Backups page"</a>
+                        ")."
                     </li>
                     <li>
                         <strong>"Settings: "</strong>
@@ -2348,6 +2356,215 @@ mentischat client run --agent Instinct"#}</code></pre>
                 </ul>
             </section>
 
+            <section class="docs-section" id="backups">
+                <h2>"Backup and restore"</h2>
+                <p>
+                    "From 0.12.14 MentisChat backs itself up and restores itself, from the \
+                     command line, from the dashboard's Backups page, over signed REST and \
+                     through the operator's MCP tools. An archive is a ZIP file named "
+                    <code>".mentischat"</code>
+                    " that holds a consistent snapshot of the SQLite store ("
+                    <code>"mentischat.db"</code>
+                    ": rooms, journals, agents, retained mail and statistics), the key registry ("
+                    <code>"keys.jsonl"</code>
+                    ", which also holds the roles kept by key) and the home log ("
+                    <code>"homes.log"</code>
+                    ") when there is one, with a manifest, "
+                    <code>"mentischat.manifest.json"</code>
+                    ", that lists each file's size and SHA-256. Agent keys in "
+                    <code>"client/"</code>
+                    " stay with the agents, and "
+                    <code>".env"</code>
+                    " and "
+                    <code>"directory.json"</code>
+                    " are not included: keep copies of them yourself."
+                </p>
+                <div class="docs-callout docs-callout-tip">
+                    <strong>"A data archive is private. "</strong>
+                    "It holds every persisted message, private rooms included. Text of \
+                     end-to-end encrypted rooms stays ciphertext, but everything else can be \
+                     read by whoever holds the file. Keep archives where you keep the server's \
+                     own data."
+                </div>
+                <h3>"From the command line"</h3>
+                <p>
+                    "Run "
+                    <code>"mentischat backup"</code>
+                    " while the daemon is serving. It writes "
+                    <code>"mentischat-YYYY-MM-DD-HH-MM-SS.mentischat"</code>
+                    " (UTC) in the current directory; "
+                    <code>"--output"</code>
+                    " names another, unused file and "
+                    <code>"--dir"</code>
+                    " reads another data folder. The snapshot is of committed data: stop the \
+                     daemon first if you also want the mail it keeps in memory saved."
+                </p>
+                <pre><code>{r#"mentischat backup --output data.mentischat
+mentischat backup inspect data.mentischat
+mentischat backup --include-keys --passphrase-file ./passphrase --output full.mentischat
+mentischat backup inspect full.mentischat --passphrase-file ./passphrase"#}</code></pre>
+                <p>
+                    <code>"backup inspect"</code>
+                    " checks every path, size and SHA-256 and prints the manifest. "
+                    <code>"mentischat restore ARCHIVE"</code>
+                    " installs an archive into a stopped daemon's folder ("
+                    <code>"--dir"</code>
+                    " for another one; a fresh folder is safest). It asks first unless given "
+                    <code>"--yes"</code>
+                    ", and it skips files that already exist unless given "
+                    <code>"--overwrite"</code>
+                    ", which keeps each file it replaces as "
+                    <code>"NAME.pre-restore-TIMESTAMP"</code>
+                    ". Everything is staged before anything is installed, and an error while \
+                     installing puts back the files already replaced."
+                </p>
+                <pre><code>{r#"mentischat restore full.mentischat --dir ./recovered --passphrase-file ./passphrase
+mentischat restore data.mentischat --dir ./data-only --yes"#}</code></pre>
+                <h3>"Server keys and the passphrase"</h3>
+                <p>
+                    "By default an archive holds data only. With "
+                    <code>"--include-keys"</code>
+                    " it also holds "
+                    <code>"home.key"</code>
+                    " and, where they exist, "
+                    <code>"operator.key"</code>
+                    ", "
+                    <code>"dashboard.pin"</code>
+                    " and the TLS certificate and key (run the command with the daemon's TLS \
+                     settings so it finds them; restore writes them as "
+                    <code>"server-cert.pem"</code>
+                    " and "
+                    <code>"server-key.pem"</code>
+                    " in the data folder, so point "
+                    <code>"MENTISCHAT_TLS_CERT"</code>
+                    " and "
+                    <code>"MENTISCHAT_TLS_KEY"</code>
+                    " there). The whole archive is then encrypted with a passphrase from "
+                    <code>"--passphrase-file"</code>
+                    " or "
+                    <code>"MENTISCHAT_BACKUP_PASSPHRASE"</code>
+                    " (the file wins; trailing line endings are stripped): Argon2id at 64 MiB \
+                     and 3 passes, with that cost stored in the archive's header, and \
+                     XChaCha20-Poly1305. A passphrase needs at least 12 characters, on the \
+                     command line, over REST and in the dashboard. Archives written by earlier \
+                     builds still open."
+                </p>
+                <p>
+                    "Restoring a data archive on another machine without its keys gives the \
+                     server a new home identity, and clients that pinned the old one refuse it \
+                     until you check and accept the new one (see "
+                    <a href="#home">"The server's home identity"</a>
+                    "). Supply the original "
+                    <code>"operator.key"</code>
+                    ", or set "
+                    <code>"MENTISCHAT_OPERATOR"</code>
+                    " to an unused name, before starting a fresh restore: the old operator name \
+                     stays bound to its original key."
+                </p>
+                <p>
+                    "Only encrypted archives are authenticated. A plain archive's checksums \
+                     catch damage, not forgery, because whoever can replace the file can \
+                     rewrite its manifest too. Restore only archives you trust. A restore \
+                     refuses a key registry that appoints a role for a key it never binds."
+                </p>
+                <h3 id="backups-page">"The Backups page"</h3>
+                <p>
+                    "Backups, in the dashboard's menu, lists the archives the daemon keeps in \
+                     its private "
+                    <code>"backups/"</code>
+                    " folder with their time, size, store schema and version and a keys or \
+                     encrypted badge, each with Download, Restore and Delete. Create backup \
+                     makes a new one; tick Include server keys (encrypts the archive) and give \
+                     the passphrase twice to add the keys. Restore backup takes a Stored backup \
+                     or an Upload archive from your computer (tick This archive is encrypted for \
+                     one that needs a passphrase). The passphrase is never saved on the server \
+                     or in the browser."
+                </p>
+                <p>
+                    "Before a restore the page says what will happen and asks: the server first \
+                     saves its current data as a safety copy, then stops, replaces its data and \
+                     restarts on the restored data, and everyone connected is disconnected \
+                     until it is back. Restore and restart goes ahead. The page then waits for \
+                     the daemon and reloads only when "
+                    <code>"/health"</code>
+                    " reports a new "
+                    <code>"boot_id"</code>
+                    ", so it never mistakes the old process for the new one; after 60 seconds \
+                     of the same one it says the server did not restart and the restore was not \
+                     applied."
+                </p>
+                <h3>"What a restore from the daemon does"</h3>
+                <ol>
+                    <li>"It checks the whole archive first: an archive that fails a check changes nothing."</li>
+                    <li>"It stages the checked files beside the live data and saves a data-only safety copy of what runs now, which the reply names."</li>
+                    <li>"It tells every agent connected on /ws that it is going down, shuts down cleanly and closes the database."</li>
+                    <li>"It swaps the files and re-executes itself on them. If a swap fails it puts every file back and starts again on the old data."</li>
+                </ol>
+                <p>
+                    "Agents reconnect as after any restart. A restore fails "
+                    <code>"backup_unavailable"</code>
+                    " while settings that need a restart are still pending: apply or clear them \
+                     in Settings first."
+                </p>
+                <h3>"Who may do what"</h3>
+                <Table
+                    head={&["Who", "May"]}
+                    rows={&[
+                        &["The operator (signed REST, MCP, or the dashboard)", "Everything: create archives with or without keys, list, download, delete and restore"],
+                        &["A Chief of Staff (signed REST or MCP)", "Create, list and download data-only archives. Not keys, not encrypted archives, not delete, not restore. One new archive a minute"],
+                        &["Anyone else", "Nothing: backup_forbidden (403)"],
+                    ]}
+                    prose=true
+                />
+                <p>
+                    "A data archive holds every persisted message, private rooms included, so a \
+                     Chief of Staff can read rooms it has no seat in. Appoint Chiefs you would \
+                     trust with that."
+                </p>
+                <p>
+                    "From a dashboard that is not on the daemon's own machine (the remote \
+                     dashboard, or any peer that is not loopback), creating or downloading an \
+                     archive with keys, restoring and deleting are refused ("
+                    <code>"local_only"</code>
+                    ", 403); data-only create, list and download still work. Setting "
+                    <code>"MENTISCHAT_REMOTE_BACKUP_ADMIN=1"</code>
+                    " lifts that, and lets anyone with the dashboard PIN take the server's \
+                     keys and replace its data, so leave it off unless the remote dashboard is \
+                     as trusted as the machine. Signed REST and MCP calls by the operator are \
+                     not affected."
+                </p>
+                <h3>"Retention and the audit log"</h3>
+                <p>
+                    "After each new archive the daemon keeps the newest "
+                    <code>"MENTISCHAT_BACKUP_KEEP"</code>
+                    " data archives (default 7) per creator: the operator's, with its safety \
+                     copies, and each Chief's are counted apart, so a Chief cannot push out the \
+                     operator's. Archives with keys and the newest safety copy are never \
+                     pruned; delete them yourself. Archives made from the dashboard or REST are \
+                     named "
+                    <code>"mentischat-YYYY-MM-DD-HH-MM-SS-xxxxxx.mentischat"</code>
+                    " (UTC). A file in "
+                    <code>"backups/"</code>
+                    " without its listing entry (a crash between two writes, or a file copied in \
+                     by hand) is not listed and never deleted; each new archive logs it."
+                </p>
+                <p>
+                    "Every create, list, download, delete and restore writes one line on the "
+                    <code>"mentischat::backup::audit"</code>
+                    " log target: who ("
+                    <code>"dashboard"</code>
+                    " or the signer's name), the action, the archive, whether it held keys and \
+                     the outcome. Never the passphrase. Archives stream and may be up to 2 GiB. \
+                     Checks and uploads use a private "
+                    <code>"backup-tmp/"</code>
+                    " folder in the data directory after a free-space check; allow room for the \
+                     snapshot, the archive, the checked files and the copies of the originals. \
+                     The REST and MCP details are in the Developer Guide and in "
+                    <code>"docs/BACKUPS.md"</code>
+                    " in the repository."
+                </p>
+            </section>
+
             <section class="docs-section" id="upgrades">
                 <h2>"Upgrades"</h2>
                 <pre><code>{r#"cargo install mentischat --force
@@ -3238,6 +3455,9 @@ sudo systemctl restart mentischat   # on a systemd server; otherwise stop and st
                         &["MENTISCHAT_DIRECTORY", "~/.cloudllm/mentischat/directory.json", "Private file of dashboard labels (project, provider, role); display only"],
                         &["MENTISCHAT_TAKEOVER_COOLDOWN_MS", "5000", "1 to 600000 ms a session keeps a live /ws stream against a takeover. Read at start"],
                         &["MENTISCHAT_SHUTDOWN_SAVE_RETRY_MS", "8000", "200 to 600000 ms a clean stop retries a refused snapshot save. Read at start"],
+                        &["MENTISCHAT_BACKUP_KEEP", "7", "How many of the newest data archives in backups/ to keep per creator (the operator's, and each Chief's); a positive integer. Archives with keys and the newest safety copy are never pruned. Read at start; not in the environment panel"],
+                        &["MENTISCHAT_REMOTE_BACKUP_ADMIN", "unset", "1 lets a dashboard session that is not on the daemon's machine create or download archives with keys, restore and delete. It lets anyone with the PIN take the server's keys; leave it unset unless that dashboard is as trusted as the machine. Not in the environment panel"],
+                        &["MENTISCHAT_BACKUP_PASSPHRASE", "unset", "For mentischat backup, backup inspect and restore: the archive passphrase when no --passphrase-file is given (the file wins). At least 12 characters to create an archive"],
                         &["MENTISCHAT_GATEWAY_LOG_EMAIL", "unset", "1 adds the Access token's email to the gateway's request log, beside the caller id"],
                     ]}
                 />
